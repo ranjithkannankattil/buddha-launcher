@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>lite launcher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="pages">
+  <!-- PAGE 1 · lists -->
+  <section class="page">
+    <div class="card tall" id="listsCard">
+      <div class="row between">
+        <div>
+          <div class="dim small" id="l-dow">friday</div>
+          <div class="big" id="l-date">27 November</div>
+        </div>
+        <div class="right">
+          <div class="status-dot" id="l-sync"><i></i> saved</div>
+          <div class="dim tiny" id="l-count"></div>
+        </div>
+      </div>
+      <div class="chips" id="tabs"></div>
+      <div class="row between list-head">
+        <div class="h2" id="listTitle">Today</div>
+        <div class="dim small" id="listHint"></div>
+      </div>
+      <div id="items" class="items"></div>
+      <button class="outline" id="addItem">+ add</button>
+    </div>
+  </section>
+
+  <!-- PAGE 2 · world -->
+  <section class="page">
+    <div class="card" id="worldCard">
+      <div class="row between"><span class="dim">world clock</span><span class="dim small">°C · °F</span></div>
+      <div id="world"></div>
+    </div>
+    <div class="grid2">
+      <div class="card sq" id="airCard">
+        <div class="row between"><span class="dim">air</span><span class="dim tiny" id="air-place"></span></div>
+        <div class="air-body">
+          <svg viewBox="0 0 100 100" class="gauge"><path class="g-bg" d="M22 78 A38 38 0 1 1 78 78"/><path class="g-fg" id="gaugeArc" d="M22 78 A38 38 0 1 1 78 78"/></svg>
+          <div class="gauge-num"><b id="aqi">–</b><span class="dim tiny">eu aqi</span></div>
+          <div class="air-txt"><div id="aqiWord" class="yellow">…</div><div class="dim small" id="pm25"></div><div class="small green" id="pollen"></div></div>
+        </div>
+      </div>
+      <div class="card sq" id="nextCard">
+        <div class="row between"><span class="dim">next up</span><span class="dim tiny" id="nextCount"></span></div>
+        <div id="nextList" class="next"></div>
+      </div>
+      <div class="card sq" id="batCard">
+        <div class="bat-wrap">
+          <div class="bat"><div class="bat-cap"></div><div class="bat-body"><div class="bat-fill" id="batFill"></div><div class="face" id="batFace">• ‿ •</div></div></div>
+          <div>
+            <div class="dim small" id="batMood">doing good</div>
+            <div class="huge green" id="batPct">–%</div>
+            <div id="batState">on battery</div>
+            <div class="green small" id="batTemp"></div>
+            <div class="dim tiny" id="batHealth"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card sq" id="upCard">
+        <div class="row between"><span class="dim">phone</span><span class="dim tiny" id="upAgo"></span></div>
+        <div id="meters"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 3 · today -->
+  <section class="page">
+    <div class="grid2">
+      <div class="card sq2" id="dateCard">
+        <div class="row date-top"><span class="huge2" id="d-num">27</span><div><div class="aqua" id="d-dow">friday</div><div class="dim" id="d-my">november 2026</div></div></div>
+        <hr>
+        <div class="row between wx-now"><div class="row"><span id="wxIcon" class="wx-ic big-ic"></span><span class="huge green" id="wxTemp">–°</span></div><div class="right"><div id="wxWord">…</div><div class="dim small" id="wxHL"></div></div></div>
+        <div class="dim small" id="wxFeels"></div>
+        <hr>
+        <div class="row between fc" id="wxFc"></div>
+      </div>
+      <div class="card sq2" id="sysCard">
+        <div class="row"><svg viewBox="0 0 24 24" class="logo"><path d="M12 2 3 21h4l5-10 5 10h4z"/></svg><div><div class="aqua" id="sysUser">user@phone</div><div class="swatches"><i style="background:#fb4934"></i><i style="background:#b8bb26"></i><i style="background:#fabd2f"></i><i style="background:#83a598"></i><i style="background:#d3869b"></i><i style="background:#8ec07c"></i></div></div></div>
+        <div id="sys" class="sys"></div>
+      </div>
+      <div class="card sq2" id="calCard">
+        <div class="row between"><span class="aqua cal-title" id="calTitle">Nov 2026</span><span class="cal-nav"><b id="calPrev">‹</b><b id="calNow">•</b><b id="calNext">›</b></span></div>
+        <div id="cal" class="cal"></div>
+      </div>
+      <div class="card sq2" id="cdCard">
+        <div class="row between"><span class="dim">days until</span><b class="aqua plus" id="cdAdd">+</b></div>
+        <div id="cds"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="dots"></div>
+
+<div id="bottom">
+  <div class="card dock" id="dock"></div>
+  <div class="card search">
+    <span class="aqua mode" id="mode">claude ⌄</span>
+    <input id="q" placeholder="open an app or ask claude…" autocomplete="off" autocorrect="off" spellcheck="false">
+    <span class="dim gear" id="gear">⚙</span>
+  </div>
+</div>
+
+<div id="drawer" class="hidden"><div class="card drawer-card"><div class="dim small" id="drawerHint">apps · tap to open · long-press for options</div><div id="appList"></div></div></div>
+
+<div id="sheet" class="hidden"><div class="card sheet-card" id="sheetCard"></div></div>
+
+<script src="app.js"></script>
+</body>
+</html>

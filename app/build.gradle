@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ranjith.litelauncher'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.ranjith.litelauncher'
+        minSdk 31
+        targetSdk 35
+        // Each GitHub build gets a higher number, so a new APK installs over the old one.
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    // A fixed key, so updates install over the previous version without uninstalling.
+    signingConfigs {
+        release {
+            storeFile rootProject.file('keystore/lite.jks')
+            storePassword 'litelauncher'
+            keyAlias 'lite'
+            keyPassword 'litelauncher'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
