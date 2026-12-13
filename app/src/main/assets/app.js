@@ -104,7 +104,7 @@ const EN_FONTS = [
   { id: 'playfair', name: 'Playfair', kind: 'Classic', file: 'playfair-display', w: [400, 500] },
   { id: 'lora', name: 'Lora', kind: 'Classic', file: 'lora', w: [400, 500] },
   { id: 'plex', name: 'IBM Plex Mono', kind: 'Terminal', file: 'ibm-plex-mono', w: [300, 400, 500], size: 0.9 },
-  { id: 'courier', name: 'Courier Prime', kind: 'Typewriter', file: 'courier-prime', w: [400, 700], size: 0.94 },
+  { id: 'courier', name: 'Courier Prime', kind: 'Typewriter', file: 'courier-prime', w: [400], size: 0.94 },
   { id: 'phone', name: 'Phone font', kind: 'System', system: true }
 ];
 // SMC = Swathanthra Malayalam Computing, RIT = Rachana Institute of Typography. All SIL Open Font License.
