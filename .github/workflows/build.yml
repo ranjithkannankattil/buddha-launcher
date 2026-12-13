@@ -38,6 +38,13 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk stilla.apk
           cp app/build/outputs/bundle/release/app-release.aab stilla.aab
 
+      - name: Hand the Play bundle over (branch play-upload)
+        run: |
+          mkdir /tmp/pu && cp stilla.aab /tmp/pu/ && cd /tmp/pu && git init -q -b play-upload
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add stilla.aab && git commit -qm "Play bundle for ${GITHUB_SHA::7} (run ${{ github.run_number }})"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" play-upload
+
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
