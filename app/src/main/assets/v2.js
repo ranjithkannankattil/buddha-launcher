@@ -31,6 +31,9 @@ const IC = {
   rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   home: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  news: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 12h8M8 15h5"/>',
+  refresh: '<path d="M19 12a7 7 0 1 1-2.05-4.95M19 5v4h-4"/>',
+  tune: '<path d="M5 7h9M18 7h1M5 17h3M12 17h7"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   down: '<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5M13.5 10.5v5"/>',
   folder: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
@@ -177,6 +180,9 @@ function buildSettings(body, titleEl) {
   srow(c, { icon: 'layers', title: 'Widgets', value: WIDGETS.filter(w => !(opts.wHidden || []).includes(w.id)).map(w => w.name).join(', '), onClick: () => pushPage(widgetsPage) });
   srow(c, { icon: 'type', title: 'Widget font', value: (opts.wEn || 'same') === 'same' && (opts.wMl || 'same') === 'same' ? 'Same as home' : 'Custom', onClick: () => pushPage(widgetFontPage) });
   srow(c, { icon: 'box', title: 'Android widgets', value: 'Calendar, weather and other phone widgets', onClick: () => { closeSettings(); A.openWidgets(); } });
+
+  c = section(body, 'Right screen');
+  srow(c, { icon: 'news', title: 'News', value: opts.newsOn === false ? 'Off' : newsFeeds().map(f => f.label).join(', '), keys: 'google news headlines right swipe', onClick: () => pushPage(newsPage) });
 
   c = section(body, 'Search');
   srow(c, { icon: 'search', title: 'Enter searches', value: opts.searchDefault === 'claude' ? 'Claude' : 'Google', onClick: () => { opts.searchDefault = opts.searchDefault === 'claude' ? 'google' : 'claude'; saveAll(); redraw(stack[stack.length - 1]); }, go: false, keys: 'google claude default' });
@@ -598,10 +604,11 @@ function firstRunOffer() {
     if (document.body.classList.contains('sheet-open')) return closeSheet();
     if (settingsOpen()) return popPage();
     if (document.body.classList.contains('left-open')) return closeLeft();
+    if (document.body.classList.contains('right-open')) return closeRight();
     return _onBack();
   };
   const _onHome = window.onHome;
-  window.onHome = (fromHome) => { closeSettings(); if (fromHome !== false) closeLeft(); return _onHome(); };
+  window.onHome = (fromHome) => { closeSettings(); if (fromHome !== false) { closeLeft(); closeRight(); } return _onHome(); };
   const _onResume = window.onResume;
   window.onResume = () => { _onResume(); maybeAutoBackup(); };
   // the app-list entry for the launcher itself shows the logo with a gear
@@ -762,3 +769,102 @@ function fontsPage(body, t) {
   srow(c, { icon: 'ml', title: 'മലയാളം', value: ml.ml, onClick: () => pushPage(mlFontSheet0), keys: 'malayalam font' });
   srow(c, { icon: 'grid', title: 'Widgets screen font', value: opts.wEn && opts.wEn !== 'same' ? 'Own choice' : 'Same as above', onClick: () => pushPage(widgetFontPage), keys: 'widget font' });
 }
+
+/* ---------- News: Google News headlines for the topics, places and searches you choose ---------- */
+const NEWS_ED = { 'GB:en': ['English · UK', 'hl=en-GB&gl=GB&ceid=GB:en'], 'IN:en': ['English · India', 'hl=en-IN&gl=IN&ceid=IN:en'], 'US:en': ['English · US', 'hl=en-US&gl=US&ceid=US:en'],
+  'IN:ml': ['മലയാളം', 'hl=ml&gl=IN&ceid=IN:ml'], 'IT:it': ['Italiano', 'hl=it&gl=IT&ceid=IT:it'] };
+const NEWS_TOPICS = [['TOP', 'Top stories'], ['WORLD', 'World'], ['NATION', 'Country'], ['BUSINESS', 'Business'], ['TECHNOLOGY', 'Technology'], ['SCIENCE', 'Science'], ['HEALTH', 'Health'], ['SPORTS', 'Sports'], ['ENTERTAINMENT', 'Entertainment']];
+function newsFeeds() {
+  return opts.newsFeeds || [{ k: 'TOP', ed: 'GB:en', label: 'Top stories' }, { k: 'TOP', ed: 'IN:ml', label: 'മലയാളം' }, { q: 'Kerala', ed: 'IN:en', label: 'Kerala' }, { k: 'TECHNOLOGY', ed: 'GB:en', label: 'Technology' }];
+}
+function newsUrl(f) {
+  const ed = (NEWS_ED[f.ed] || NEWS_ED['GB:en'])[1];
+  if (f.q) return 'https://news.google.com/rss/search?q=' + encodeURIComponent(f.q + ' when:3d') + '&' + ed;
+  if (f.k && f.k !== 'TOP') return 'https://news.google.com/rss/headlines/section/topic/' + f.k + '?' + ed;
+  return 'https://news.google.com/rss?' + ed;
+}
+function parseNews(xml, feed) {
+  const d = new DOMParser().parseFromString(xml, 'text/xml');
+  return [...d.querySelectorAll('item')].slice(0, 30).map(it => {
+    const g = s => (it.querySelector(s) || {}).textContent || '';
+    const src = g('source'); let title = g('title');
+    if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
+    return { title, src, link: g('link'), at: Date.parse(g('pubDate')) || 0, feed: feed.label };
+  });
+}
+let newsSel = 'all', newsBusy = false;
+function newsAgo(t) { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; }
+function loadNews(force) {
+  const cache = store.get('news', null), key = JSON.stringify(newsFeeds());
+  if (!force && cache && cache.key === key && Date.now() - cache.at < 20 * 60000) { drawNews(cache.items); return; }
+  if (cache && cache.key === key) drawNews(cache.items);
+  if (newsBusy) return; newsBusy = true; $('newsRef').classList.add('spin');
+  Promise.all(newsFeeds().map(f => fetchText(newsUrl(f)).then(t => parseNews(t, f)).catch(() => [])))
+    .then(lists => {
+      const items = [].concat(...lists);
+      if (items.length) { store.set('news', { key, at: Date.now(), items }); drawNews(items); }
+      else if (!cache) drawNews([], true);
+    })
+    .finally(() => { newsBusy = false; $('newsRef').classList.remove('spin'); });
+}
+function drawNews(items, failed) {
+  const chips = $('newsChips'); chips.innerHTML = '';
+  [{ label: 'For you', all: 1 }].concat(newsFeeds()).forEach(f => {
+    const id = f.all ? 'all' : f.label, c = el('button', 'nchip' + (newsSel === id ? ' on' : '') + (isML(f.label) ? ' ml' : ''), f.label);
+    c.onclick = () => { newsSel = id; drawNews(items); A.tick && A.tick(); }; chips.appendChild(c);
+  });
+  const box = $('newsList'); box.innerHTML = '';
+  if (failed) { box.appendChild(el('div', 'note', 'Couldn’t reach Google News. Check the connection and tap refresh.')); return; }
+  let list = newsSel === 'all' ? items : items.filter(x => x.feed === newsSel);
+  const seen = new Set(); list = list.filter(x => { const k = x.title.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; });
+  list.sort((a, b) => b.at - a.at).slice(0, newsSel === 'all' ? 40 : 30).forEach((x, i) => {
+    const c = el('button', 'ncard' + (i === 0 ? ' lead' : ''));
+    c.append(el('div', 'nt' + (isML(x.title) ? ' ml' : ''), x.title), el('div', 'nm', [x.src, x.at ? newsAgo(x.at) : '', newsSel === 'all' ? x.feed : ''].filter(Boolean).join(' · ')));
+    c.onclick = () => A.openUrl(x.link);
+    box.appendChild(c);
+  });
+  const more = el('button', 'wmore'); more.append(ico('news'), el('span', '', 'Open Google News'), ico('chev', 'chev'));
+  more.onclick = () => A.openUrl('https://news.google.com/'); box.appendChild(more);
+}
+function openRight() { document.body.classList.add('right-open', 'away-l'); A.tick && A.tick(); loadNews(false); }
+function closeRight() { document.body.classList.remove('right-open', 'away-l'); }
+function newsPage(body, t) {
+  t.textContent = 'News';
+  body.appendChild(el('div', 'note', 'Swipe from right to left on home to open your news. Headlines come from Google News; tap one to read it.'));
+  const top = section(body, '');
+  srow(top, { icon: 'news', title: 'News screen', keys: 'news on off', toggle: { get: () => opts.newsOn !== false, set: v => { opts.newsOn = v; saveAll(); } } });
+  const c = section(body, 'Your news');
+  const draw = () => {
+    c.innerHTML = '';
+    newsFeeds().forEach((f, i) => srow(c, { icon: f.q ? 'search' : 'news', title: f.label, value: (f.q ? 'Search' : 'Topic') + ' · ' + (NEWS_ED[f.ed] || NEWS_ED['GB:en'])[0], onClick: () => {
+      const l = newsFeeds().slice(); if (l.length <= 1) return A.toast('Keep at least one');
+      l.splice(i, 1); opts.newsFeeds = l; saveAll(); draw(); A.toast('Removed ' + f.label);
+    } }));
+    c.appendChild(el('div', 'note small', 'Tap one to remove it.'));
+  };
+  draw();
+  const add = section(body, 'Add');
+  let ed = opts.newsEd || 'GB:en';
+  const edRow = el('div', 'wchips'); add.appendChild(el('div', 'note small', 'Language and region'));
+  add.appendChild(edRow);
+  const drawEd = () => { edRow.innerHTML = ''; Object.entries(NEWS_ED).forEach(([k, v]) => { const b = el('button', 'chip2 light' + (k === ed ? ' on' : '') + (isML(v[0]) ? ' ml' : ''), v[0]); b.onclick = () => { ed = opts.newsEd = k; saveAll(); drawEd(); }; edRow.appendChild(b); }); };
+  drawEd();
+  add.appendChild(el('div', 'note small', 'Topics'));
+  const tp = el('div', 'wchips'); add.appendChild(tp);
+  NEWS_TOPICS.forEach(([k, n]) => { const b = el('button', 'chip2 light', n); b.onclick = () => {
+    const lab = n + (ed === 'GB:en' ? '' : ' · ' + NEWS_ED[ed][0]);
+    opts.newsFeeds = newsFeeds().concat([{ k, ed, label: k === 'TOP' && ed === 'IN:ml' ? 'മലയാളം' : lab }]); saveAll(); draw(); A.toast('Added ' + n);
+  }; tp.appendChild(b); });
+  add.appendChild(el('div', 'note small', 'A place, person or subject — e.g. Kerala, Milan, Rovuma LNG'));
+  const f = el('label', 'wfield'); const inp = el('input'); inp.placeholder = 'Follow…'; f.appendChild(inp); add.appendChild(f);
+  inp.onkeydown = e => { if (e.key !== 'Enter') return; const q = inp.value.trim(); if (!q) return;
+    opts.newsFeeds = newsFeeds().concat([{ q, ed, label: q }]); saveAll(); inp.value = ''; inp.blur(); draw(); A.toast('Following ' + q); };
+}
+(() => {
+  $('newsTune').appendChild(ico('tune')); $('newsRef').appendChild(ico('refresh'));
+  $('newsTune').onclick = () => { closeRight(); settingsSheet(); pushPage(newsPage); };
+  $('newsRef').onclick = () => { loadNews(true); A.tick && A.tick(); };
+  let x0 = 0, y0 = 0; const R = $('right');
+  R.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  R.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) closeRight(); }, { passive: true });
+})();

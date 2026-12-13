@@ -1104,6 +1104,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, fast = Date.now() - t0 < 600;
     if (!fast) return;
     if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) openLeft();
+    else if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.4 && opts.newsOn !== false) openRight();
     else if (dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.4) openDrawer();
     else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
   }, { passive: true });

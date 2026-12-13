@@ -728,3 +728,28 @@ body.has-wall .app-inner.cardlist .grp{background:color-mix(in srgb,var(--tone) 
 .app-inner.cardlist .row,.app-inner.cardlist .sec{content-visibility:visible;contain-intrinsic-size:none}
 .app-inner.cardlist .grp{content-visibility:auto;contain-intrinsic-size:auto 120px}
 .app-inner.cardlist{padding-top:8px;padding-bottom:12px}
+
+/* News (right screen) */
+.right{position:absolute;inset:0 0 84px;z-index:12;background:var(--bg);transform:translateX(104%);transition:transform .45s var(--ease);will-change:transform;display:flex;flex-direction:column;font-family:var(--wfont,var(--font))}
+body.right-open .right{transform:none}
+body.away-l #home{transform:translateX(-22%);opacity:0;pointer-events:none}
+.news-head{display:flex;align-items:baseline;gap:6px}
+.news-head span{flex:1}
+.nbtn{all:unset;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--tone);color:var(--ink2);cursor:pointer;transition:transform .4s var(--spring)}
+.nbtn:active{transform:scale(.9)}
+.nbtn svg{width:20px;height:20px}
+.nbtn.spin svg{animation:nspin 1s linear infinite}
+@keyframes nspin{to{transform:rotate(360deg)}}
+.nchips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none;flex:none}
+.nchip{all:unset;flex:none;padding:8px 14px;border-radius:18px;background:var(--tone);color:var(--ink2);font-size:13.5px;cursor:pointer;transition:background .25s,color .25s}
+.nchip.on{background:var(--accent);color:var(--bg)}
+.news-list{gap:8px}
+.ncard{all:unset;box-sizing:border-box;display:block;background:var(--tone);border-radius:22px;padding:14px 16px;cursor:pointer;transition:transform .4s var(--spring),background .25s}
+.ncard:active{transform:scale(.98);background:var(--tone2)}
+.ncard.lead{background:linear-gradient(150deg,var(--accC),var(--tone) 80%);padding:18px}
+.ncard .nt{font-size:15.5px;line-height:1.35;color:var(--ink)}
+.ncard.lead .nt{font-size:19px;line-height:1.3;font-weight:500}
+.ncard .nm{font-size:12px;color:var(--label);margin-top:6px}
+.chip2.on{background:var(--accent);color:var(--bg)}
+.note.small{font-size:12.5px;margin:10px 4px 6px}
+.chip2.light.on{background:var(--accent);color:var(--bg)}
