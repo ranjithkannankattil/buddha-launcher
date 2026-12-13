@@ -946,11 +946,12 @@ function newsPage(body, t) {
   const top = section(body, '');
   srow(top, { icon: 'news', title: 'News screen', keys: 'news on off', toggle: { get: () => opts.newsOn !== false, set: v => { opts.newsOn = v; saveAll(); } } });
   const c = section(body, 'Your news'); c.classList.add('rmlist');
+  let redrawTopics = () => {};
   const draw = () => {
     c.innerHTML = '';
     newsFeeds().forEach((f, i) => srow(c, { icon: f.q ? 'search' : 'news', title: f.label, value: (f.q ? 'Search' : 'Topic') + ' · ' + (NEWS_ED[f.ed] || NEWS_ED['GB:en'])[0], onClick: () => {
       const l = newsFeeds().slice(); if (l.length <= 1) return A.toast('Keep at least one');
-      l.splice(i, 1); opts.newsFeeds = l; saveAll(); draw(); A.toast('Removed ' + f.label);
+      l.splice(i, 1); opts.newsFeeds = l; saveAll(); draw(); redrawTopics(); A.toast('Stopped following ' + f.label);
     } }));
     c.appendChild(el('div', 'note small', 'Tap × to stop following.'));
   };
@@ -959,19 +960,28 @@ function newsPage(body, t) {
   let ed = opts.newsEd || 'GB:en';
   const edRow = el('div', 'wchips'); add.appendChild(el('div', 'note small', 'Language and region'));
   add.appendChild(edRow);
-  const drawEd = () => { edRow.innerHTML = ''; Object.entries(NEWS_ED).forEach(([k, v]) => { const b = el('button', 'chip2 light' + (k === ed ? ' on' : '') + (isML(v[0]) ? ' ml' : ''), v[0]); b.onclick = () => { ed = opts.newsEd = k; saveAll(); drawEd(); }; edRow.appendChild(b); }); };
+  const drawEd = () => { edRow.innerHTML = ''; Object.entries(NEWS_ED).forEach(([k, v]) => { const b = el('button', 'chip2 light' + (k === ed ? ' on' : '') + (isML(v[0]) ? ' ml' : ''), v[0]); b.onclick = () => { ed = opts.newsEd = k; saveAll(); drawEd(); redrawTopics(); }; edRow.appendChild(b); }); };
   drawEd();
   add.appendChild(el('div', 'note small', 'Topics'));
   const tp = el('div', 'wchips'); add.appendChild(tp);
-  NEWS_TOPICS.forEach(([k, n]) => { const b = el('button', 'chip2 light', n); b.onclick = () => {
-    const lab = n + (ed === 'GB:en' ? '' : ' · ' + NEWS_ED[ed][0]);
-    opts.newsFeeds = newsFeeds().concat([{ k, ed, label: k === 'TOP' && ed === 'IN:ml' ? 'മലയാളം' : lab }]); saveAll(); draw(); A.toast('Added ' + n);
-  }; tp.appendChild(b); });
+  // a topic you already follow (in this language and region) shows as selected; tapping it again stops following
+  const drawTopics = () => { tp.innerHTML = ''; NEWS_TOPICS.forEach(([k, n]) => {
+    const has = newsFeeds().findIndex(f => f.k === k && f.ed === ed);
+    const b = el('button', 'chip2 light' + (has >= 0 ? ' on' : ''), (has >= 0 ? '✓ ' : '') + n);
+    b.onclick = () => {
+      const i = newsFeeds().findIndex(f => f.k === k && f.ed === ed);
+      if (i >= 0) { const l = newsFeeds().slice(); if (l.length <= 1) return A.toast('Keep at least one'); l.splice(i, 1); opts.newsFeeds = l; A.toast('Stopped following ' + n); }
+      else { const lab = n + (ed === 'GB:en' ? '' : ' · ' + NEWS_ED[ed][0]); opts.newsFeeds = newsFeeds().concat([{ k, ed, label: k === 'TOP' && ed === 'IN:ml' ? 'മലയാളം' : lab }]); A.toast('Following ' + n); }
+      saveAll(); draw(); drawTopics(); A.tick && A.tick();
+    }; tp.appendChild(b); }); };
+  drawTopics(); redrawTopics = drawTopics;
   add.appendChild(el('div', 'note small', 'A place, person or subject — e.g. Kerala, Milan, Rovuma LNG'));
   const f = el('form', 'wfield nfollow'); const inp = el('input'); inp.placeholder = 'Follow…'; inp.enterKeyHint = 'done'; inp.type = 'text';
   const go = el('button', 'wbtn pri', 'Follow'); go.type = 'submit'; f.append(inp, go); add.appendChild(f);
   const follow = () => { const q = inp.value.trim(); if (!q) return;
-    opts.newsFeeds = newsFeeds().concat([{ q, ed, label: q }]); saveAll(); inp.value = ''; inp.blur(); draw(); A.toast('Following ' + q); };
+    if (newsFeeds().some(f => f.q && f.q.toLowerCase() === q.toLowerCase())) { A.toast('Already following ' + q); inp.value = ''; return; }
+    const label = q.charAt(0).toUpperCase() + q.slice(1);
+    opts.newsFeeds = newsFeeds().concat([{ q, ed, label }]); saveAll(); inp.value = ''; inp.blur(); draw(); A.toast('Following ' + q); };
   f.onsubmit = e => { e.preventDefault(); follow(); };
   inp.onkeydown = e => { if (e.key === 'Enter' || e.keyCode === 13 || e.key === 'Tab') { e.preventDefault(); follow(); } };
 }
