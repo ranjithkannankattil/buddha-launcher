@@ -586,3 +586,13 @@ body.boot .ring .rf{animation:ringIn 1.4s var(--spring) .25s both}
 @media (prefers-reduced-motion:reduce){.time.roll,body.boot .ring .rf{animation:none}}
 .cards .glance:has(.hol:empty) .st{flex-direction:row;align-items:center;gap:12px}
 body.has-wall .date2 .sep{color:var(--wink);opacity:.6}
+
+/* two-column apps on home */
+body.fav2 .favs{display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:2px;align-content:end}
+body.fav2 .fav{font-size:calc(19px * var(--fs));gap:10px;min-width:0}
+body.fav2 .fav > span:not(.dot):not(.ph){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.fav2 .fav.kid{font-size:calc(16px * var(--fs))}
+body.fav2 .fav-wrap{min-width:0}
+body.fav2 .fav-wrap.folder.open,body.fav2 .fav-wrap:has(> :nth-child(2)),body.fav2 .favs > :not(.fav-wrap){grid-column:1/-1}
+body.fav2.cards .favs .fav{margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:18px}
+body.fav2 .fav img,body.fav2 .fav .ph{width:24px;height:24px;flex-basis:24px}
