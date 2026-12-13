@@ -9,7 +9,14 @@ const A = window.Android || {
   toast: t => console.log('toast', t), copy: t => console.log('copy', t),
   location: () => '', isDark: () => false, setTheme: () => {},
   hasContacts: () => false, requestContacts: () => {}, contacts: () => '[]', openContact: () => {},
-  openWidgets: () => console.log('widgets'), tick: () => {}, haptic: () => {}, pickImage: () => console.log('pick'), removeImage: () => {}, expandNotifications: () => console.log('notifications')
+  openWidgets: () => console.log('widgets'), tick: () => {}, haptic: () => {}, pickImage: () => console.log('pick'), removeImage: () => {}, pickImages: () => console.log('picks'),
+  notifAccess: () => true, requestNotifAccess: () => {}, openNotification: () => false,
+  notifications: () => JSON.stringify({ 'com.whatsapp': { count: 3, items: [{ title: 'Sruthi', text: 'Reached Swansea, call when free', when: Date.now() - 6e5, key: 'a' }, { title: 'Family', text: 'Amma: photos from the temple', when: Date.now() - 36e5, key: 'b' }] }, 'com.google.android.gm': { count: 1, items: [{ title: 'Rovuma LNG', text: 'MoC-118 approved', when: Date.now() - 9e5, key: 'c' }] } }),
+  media: () => JSON.stringify({ title: 'Pavizha Mazha', artist: 'Radio Velvet · Club FM', pkg: 'com.ranjithkb.radio', playing: true }), mediaAction: a => console.log('media', a),
+  shortcuts: p => JSON.stringify(p === 'com.whatsapp' ? [{ id: 's1', label: 'Sruthi' }, { id: 's2', label: 'Family' }, { id: 'cam', label: 'Camera' }] : p === 'com.google.android.apps.maps' ? [{ id: 'home', label: 'Home' }, { id: 'work', label: 'Work' }] : []), startShortcut: (p, i) => console.log('shortcut', p, i),
+  torch: () => true, setAlarm: (h, m, l) => console.log('alarm', h, m, l), setTimer: (sec, l) => console.log('timer', sec, l), settingsPanel: w => console.log('panel', w),
+  phones: q => JSON.stringify([{ name: 'Sruthi', number: '+447700900123' }]),
+  usageAccess: () => true, requestUsageAccess: () => {}, usageToday: () => JSON.stringify({ total: 8040000, apps: [{ pkg: 'com.whatsapp', ms: 2900000 }, { pkg: 'com.google.android.youtube', ms: 2100000 }, { pkg: 'com.android.chrome', ms: 1700000 }, { pkg: 'com.google.android.gm', ms: 800000 }] }), expandNotifications: () => console.log('notifications')
 };
 const $ = id => document.getElementById(id);
 const J = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
@@ -25,10 +32,15 @@ let apps = [];                               // [{label, pkg}]
 let names = store.get('names', {});          // pkg -> custom name (any script)
 let favs = store.get('favs', null);          // [pkg]
 let hidden = store.get('hidden', []);        // [pkg]
-let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'kl', 'it', 'gb'], holCount: 2, iconTint: 'accent' }, store.get('opts', {}));
+let folders = store.get('folders', {});      // id -> { name, apps:[pkg] }; on home as 'folder:id'
+let notifs = {};                             // pkg -> { count, items }
+let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'kl', 'it', 'gb'], holCount: 2, iconTint: 'accent',
+  iconsIn: 'home', notifDots: true, media: true, screenTime: true, swipe: {}, currencies: ['EUR', 'GBP', 'INR', 'USD'],
+  clocks: ['Europe/London|Swansea', 'Asia/Kolkata|Kerala', 'America/Chicago|Houston', 'Asia/Shanghai|Qidong'],
+  focus: { on: false, apps: [], from: '09:00', to: '18:00', days: [1, 2, 3, 4, 5] }, wallDaily: null }, store.get('opts', {}));
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
-const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); };
+const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); store.set('folders', folders); };
 const nameOf = a => names[a.pkg] || a.label;
 const iconCache = {};
 const monoCache = {};
@@ -55,7 +67,8 @@ function loadApps() {
     if (!favs.length) favs = apps.slice(0, 5).map(a => a.pkg);
     saveAll();
   }
-  favs = favs.filter(p => pk.has(p));
+  favs = favs.filter(p => pk.has(p) || (p.startsWith('folder:') && folders[p.slice(7)]));
+  Object.values(folders).forEach(f => { f.apps = f.apps.filter(p => pk.has(p)); });
 }
 const appBy = pkg => apps.find(a => a.pkg === pkg);
 
@@ -253,7 +266,22 @@ function suggestInk(st) {
   const best = tinted && tinted.c > scored[0].c * 0.8 ? tinted : scored[0];
   return { best, all: scored, needsDim: best.c < 4.5 };
 }
+window.onImagesPicked = list => {
+  if (!list || !list.length) return;
+  opts.wallDaily = list; opts.wall = null; applyDaily(true); wallSheet();
+};
+function applyDaily(force) {
+  const list = opts.wallDaily; if (!list || !list.length) return;
+  const d = new Date(), st = list[(dayOfYear(d) + d.getFullYear() * 7) % list.length];
+  if (!force && opts.wall && opts.wall.url === st.url) return;
+  opts.wall = { url: st.url, dim: 0, stats: st, daily: true };
+  let s = suggestInk(st);
+  if (s.needsDim) { opts.wall.dim = lum(mix(rgb(st.top), rgb(st.bottom), 0.5)) > 0.4 ? -0.35 : 0.35; s = suggestInk(st); }
+  opts.wall.ink = opts.wall.sug = s.best.h;
+  saveAll(); applyTheme();
+}
 window.onImagePicked = stats => {
+  opts.wallDaily = null;
   if (!stats || !stats.url) return;
   opts.wall = { url: stats.url, dim: 0, stats };
   let s = suggestInk(stats);
@@ -291,8 +319,9 @@ function wallSheet() {
     sh.appendChild(el('h3', '', 'Background'));
     const w = opts.wall;
     if (!w || !w.url) {
-      sh.appendChild(el('div', 'sub', 'Choose a photo. Stilla looks at it and picks a text colour that stays readable.'));
-      const b = el('div', 'btn-row'); const pick = el('button', 'btn pri', 'Choose a photo'); pick.onclick = () => { closeSheet(); A.pickImage(); }; b.appendChild(pick); sh.appendChild(b);
+      sh.appendChild(el('div', 'sub', 'Choose one photo, or several for a new one each day. Stilla looks at each and picks a text colour that stays readable.'));
+      const b = el('div', 'btn-row'); const pick = el('button', 'btn', 'One photo'); pick.onclick = () => { closeSheet(); A.pickImage(); };
+      const many = el('button', 'btn pri', 'Daily photos'); many.onclick = () => { closeSheet(); A.pickImages(); }; b.append(pick, many); sh.appendChild(b);
       return;
     }
     const prev = el('div', 'wall-prev'); prev.style.backgroundImage = `url("${w.url}")`;
@@ -319,7 +348,8 @@ function wallSheet() {
     const b = el('div', 'btn-row');
     const sug = el('button', 'btn', 'Use suggestion'); sug.onclick = () => { const x = suggestInk(w.stats); w.ink = w.sug = x.best.h; saveAll(); applyTheme(); paint(); drawInks(); A.tick(); };
     const other = el('button', 'btn', 'Change photo'); other.onclick = () => { closeSheet(); A.pickImage(); };
-    const rm = el('button', 'btn', 'Remove'); rm.onclick = () => { opts.wall = null; A.removeImage(); saveAll(); applyTheme(); closeSheet(); };
+    const rm = el('button', 'btn', 'Remove'); rm.onclick = () => { opts.wall = null; opts.wallDaily = null; A.removeImage(); saveAll(); applyTheme(); closeSheet(); };
+    if (opts.wallDaily) { sh.insertBefore(el('div', 'note', 'Daily: ' + opts.wallDaily.length + ' photos, a new one each morning. The text colour is chosen for each.'), prev.nextSibling); other.textContent = 'Change photos'; other.onclick = () => { closeSheet(); A.pickImages(); }; }
     b.append(sug, other, rm); sh.appendChild(b);
   });
 }
@@ -347,7 +377,9 @@ function tick() {
   if (!opts.h24) hh = hh % 12 || 12;
   $('time').textContent = (opts.h24 ? String(hh).padStart(2, '0') : hh) + ':' + String(d.getMinutes()).padStart(2, '0');
   $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
-  if (tick.day !== d.getDate()) { tick.day = d.getDate(); renderDateLines(); }
+  if (tick.day !== d.getDate()) { tick.day = d.getDate(); renderDateLines(); applyDaily(); }
+  renderClocks();
+  if (tick.min !== d.getMinutes() && d.getMinutes() % 5 === 0) { tick.min = d.getMinutes(); renderScreenTime(); favKey = ''; renderFavs(); }
 }
 setInterval(tick, 5000);
 
@@ -535,23 +567,274 @@ async function weather(force) {
 }
 
 /* ---------- home favourites ---------- */
-let favKey = '', firstPaint = true;
+let favKey = '', firstPaint = true, rowSwiped = false;
+const openFolders = new Set();
 function renderFavs() {
-  // Coming back to home must not repaint: rebuild only when the list, names, icons or theme actually changed.
-  const key = JSON.stringify([favs, favs.map(p => names[p] || ''), opts.icons, opts.iconTint, apps.length]);
+  // Coming back to home must not repaint: rebuild only when something shown actually changed.
+  const focusNow = focusActive();
+  const key = JSON.stringify([favs, folders, favs.map(p => names[p] || ''), opts.icons, opts.iconTint, apps.length, opts.notifDots && dotCounts(), opts.swipe, focusNow && opts.focus.apps, [...openFolders]]);
   if (key === favKey) return;
   favKey = key;
   const box = $('favs'); box.innerHTML = '';
   box.classList.toggle('intro', firstPaint); firstPaint = false;
   if (!favs.length) { box.appendChild(el('div', 'empty-hint', 'Long-press any app and choose “Add to home”.')); return; }
-  favs.forEach((p, i) => {
-    const a = appBy(p); if (!a) return;
-    const r = el('div', 'fav');
-    if (box.classList.contains('intro')) r.style.animationDelay = (i * 45) + 'ms';
-    if (opts.icons !== 'off') r.appendChild(icon(a));
-    r.appendChild(label(a));
-    press(r, () => open(a), () => appSheet(a));
-    box.appendChild(r);
+  let i = 0;
+  favs.forEach(p => {
+    if (p.startsWith('folder:')) { const f = folders[p.slice(7)]; if (f) box.appendChild(folderRow(p.slice(7), f, i++)); return; }
+    const a = appBy(p); if (!a || isResting(a.pkg)) return;
+    box.appendChild(appRow(a, 'fav', i++));
+  });
+}
+function dotCounts() { const o = {}; Object.keys(notifs).forEach(k => o[k] = notifs[k].count); return o; }
+function appRow(a, cls, i) {
+  const wrap = el('div', 'fav-wrap');
+  const r = el('div', cls);
+  if (i != null && $('favs').classList.contains('intro')) r.style.animationDelay = (i * 45) + 'ms';
+  if (opts.icons !== 'off') r.appendChild(icon(a));
+  r.appendChild(label(a));
+  const n = opts.notifDots && notifs[a.pkg];
+  if (n) r.appendChild(el('span', 'dot', n.count > 1 ? String(n.count) : ''));
+  if (opts.swipe[a.pkg]) r.title = 'Swipe left: ' + opts.swipe[a.pkg].label;
+  press(r, () => open(a), () => appSheet(a));
+  swipeRow(r, () => togglePreview(a, wrap), () => swipeAction(a));
+  wrap.appendChild(r);
+  return wrap;
+}
+function folderRow(id, f, i) {
+  const wrap = el('div', 'fav-wrap folder' + (openFolders.has(id) ? ' open' : ''));
+  const r = el('div', 'fav');
+  if ($('favs').classList.contains('intro')) r.style.animationDelay = (i * 45) + 'ms';
+  if (opts.icons !== 'off') r.appendChild(el('span', 'ph fold', '▦'));
+  r.appendChild(el('span', isML(f.name) ? 'ml' : '', f.name));
+  const unread = f.apps.reduce((t, p) => t + ((opts.notifDots && notifs[p]) ? notifs[p].count : 0), 0);
+  if (unread) r.appendChild(el('span', 'dot', unread > 1 ? String(unread) : ''));
+  r.appendChild(el('span', 'chev', '›'));
+  const kids = el('div', 'kids');
+  f.apps.map(appBy).filter(a => a && !isResting(a.pkg)).forEach(a => kids.appendChild(appRow(a, 'fav kid')));
+  press(r, () => { openFolders.has(id) ? openFolders.delete(id) : openFolders.add(id); wrap.classList.toggle('open'); A.tick(); }, () => folderSheet(id));
+  wrap.append(r, kids);
+  return wrap;
+}
+/* horizontal swipe on an app name: right = notification preview, left = the app's chosen shortcut */
+function swipeRow(r, onRight, onLeft) {
+  let x0 = 0, y0 = 0, dx = 0, horiz = false;
+  r.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = false; r.style.transition = 'none'; }, { passive: true });
+  r.addEventListener('touchmove', e => {
+    dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
+    if (!horiz && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.3) horiz = true;
+    if (horiz) r.style.transform = 'translateX(' + Math.max(-70, Math.min(70, dx * 0.4)).toFixed(1) + 'px)';
+  }, { passive: true });
+  const end = () => {
+    r.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)'; r.style.transform = '';
+    if (!horiz) return;
+    rowSwiped = true;
+    if (dx > 60) { A.tick(); onRight(); } else if (dx < -60) { A.tick(); onLeft(); }
+    horiz = false;
+  };
+  r.addEventListener('touchend', end, { passive: true });
+  r.addEventListener('touchcancel', end, { passive: true });
+}
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'; };
+function togglePreview(a, wrap) {
+  const old = wrap.querySelector('.preview');
+  if (old) { old.classList.remove('on'); setTimeout(() => old.remove(), 300); return; }
+  const n = notifs[a.pkg];
+  if (!n) { if (!A.notifAccess()) A.toast('Turn on notification access in Settings → Notifications on home'); else A.toast('No new notifications'); return; }
+  const pv = el('div', 'preview');
+  n.items.forEach(it => {
+    const row = el('div', 'pv');
+    const top = el('div', 'pvt'); top.append(el('span', isML(it.title) ? 'ml' : '', it.title), el('span', 'pvw', ago(it.when)));
+    row.append(top, el('div', 'pvx' + (isML(it.text) ? ' ml' : ''), it.text));
+    row.onclick = () => { resetOnReturn = true; if (!A.openNotification(it.key)) A.launch(a.pkg); pv.remove(); };
+    pv.appendChild(row);
+  });
+  if (n.count > n.items.length) pv.appendChild(el('div', 'pvmore', '+' + (n.count - n.items.length) + ' more'));
+  wrap.appendChild(pv);
+  requestAnimationFrame(() => pv.classList.add('on'));
+}
+function swipeAction(a) {
+  const sw = opts.swipe[a.pkg];
+  if (sw) { resetOnReturn = true; A.startShortcut(a.pkg, sw.id); }
+  else shortcutSheet(a);
+}
+
+/* ---------- notifications & now playing ---------- */
+function loadNotifs() { notifs = opts.notifDots && A.notifAccess() ? J(A.notifications(), {}) : {}; }
+let mediaKey = '';
+function renderMedia() {
+  const m = opts.media && A.notifAccess() ? J(A.media(), {}) : {};
+  const k = JSON.stringify(m); if (k === mediaKey) return; mediaKey = k;
+  const box = $('media'); box.innerHTML = '';
+  if (!m.title) { box.classList.remove('on'); return; }
+  const t = el('div', 'mt'); t.append(el('span', 'mtt' + (isML(m.title) ? ' ml' : ''), m.title), el('span', 'mta', m.artist));
+  t.onclick = () => { if (m.pkg) { resetOnReturn = true; A.launch(m.pkg); } };
+  const btn = (svg, act) => { const b = el('button', 'mb'); b.innerHTML = svg; b.onclick = e => { e.stopPropagation(); A.tick(); A.mediaAction(act); setTimeout(() => { mediaKey = ''; renderMedia(); }, 350); }; return b; };
+  box.append(t,
+    btn('<svg viewBox="0 0 24 24"><path d="M7 6v12M18 6l-8 6 8 6z"/></svg>', 'prev'),
+    btn(m.playing ? '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>', 'toggle'),
+    btn('<svg viewBox="0 0 24 24"><path d="M17 6v12M6 6l8 6-8 6z"/></svg>', 'next'));
+  box.classList.add('on');
+}
+window.onNotifChanged = () => { loadNotifs(); renderFavs(); renderMedia(); updateDrawerDots(); };
+function updateDrawerDots() {
+  document.querySelectorAll('#appList .row[data-pkg]').forEach(r => {
+    const n = opts.notifDots && notifs[r.dataset.pkg], d = r.querySelector('.dot');
+    if (n && !d) r.appendChild(el('span', 'dot', n.count > 1 ? String(n.count) : ''));
+    else if (!n && d) d.remove();
+    else if (n && d) d.textContent = n.count > 1 ? String(n.count) : '';
+  });
+}
+
+/* ---------- world clocks ---------- */
+const CITY_LIST = [['Europe/London', 'Swansea'], ['Europe/London', 'London'], ['Europe/Rome', 'Milan'], ['Asia/Kolkata', 'Kerala'], ['Asia/Kolkata', 'Bangalore'],
+  ['America/Chicago', 'Houston'], ['America/New_York', 'New York'], ['America/Los_Angeles', 'San Francisco'], ['Asia/Shanghai', 'Qidong'], ['Asia/Shanghai', 'Beijing'],
+  ['Asia/Seoul', 'Seoul'], ['Africa/Maputo', 'Maputo'], ['Asia/Dubai', 'Dubai'], ['Asia/Qatar', 'Doha'], ['Asia/Singapore', 'Singapore'], ['Asia/Tokyo', 'Tokyo'],
+  ['Australia/Perth', 'Perth'], ['Australia/Sydney', 'Sydney'], ['Europe/Paris', 'Paris'], ['Europe/Berlin', 'Berlin'], ['Europe/Oslo', 'Oslo'], ['Asia/Riyadh', 'Riyadh']];
+let clocksText = '';
+function renderClocks() {
+  const now = new Date(), here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = tz => { try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false, day: 'numeric' }).formatToParts(now); return p.map(x => x.value).join(''); } catch (e) { return ''; } };
+  const mine = offset(here);
+  const parts = (opts.clocks || []).map(c => c.split('|')).filter(([tz]) => offset(tz) !== mine).map(([tz, name]) => {
+    let t = ''; try { t = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: !opts.h24 }).format(now).replace(' ', ''); } catch (e) {}
+    return [name, t];
+  });
+  const k = JSON.stringify(parts); if (k === clocksText) return; clocksText = k;
+  const box = $('clocks'); box.innerHTML = '';
+  parts.forEach(([n, t]) => { const c = el('span', 'ck'); c.append(el('span', 'ckn', n), el('span', 'ckt', t)); box.appendChild(c); });
+}
+function clocksSheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'World clocks')); sh.appendChild(el('div', 'sub', 'Up to five, shown under the date. Cities in your own time zone are left out automatically.'));
+    const o = el('div', 'opts'); sh.appendChild(o);
+    CITY_LIST.forEach(([tz, name]) => {
+      const k = tz + '|' + name, on = () => opts.clocks.includes(k);
+      const r = opt(o, name, on() ? '✓' : '', () => {
+        if (on()) opts.clocks = opts.clocks.filter(x => x !== k); else if (opts.clocks.length < 5) opts.clocks.push(k); else return A.toast('Five is the most');
+        saveAll(); clocksText = ''; renderClocks(); r.querySelector('.v').textContent = on() ? '✓' : ''; A.tick();
+      });
+    });
+  });
+}
+
+/* ---------- focus: rest chosen apps during set hours ---------- */
+function focusActive() {
+  const f = opts.focus; if (!f || !f.on || !f.apps.length) return false;
+  const d = new Date(), mins = d.getHours() * 60 + d.getMinutes();
+  const [fh, fm] = f.from.split(':').map(Number), [th, tm] = f.to.split(':').map(Number), a = fh * 60 + fm, b = th * 60 + tm;
+  const inside = a <= b ? mins >= a && mins < b : mins >= a || mins < b;
+  const day = a > b && mins < b ? (d.getDay() + 6) % 7 : d.getDay();   // overnight windows belong to the day they started
+  return inside && f.days.includes(day);
+}
+const isResting = pkg => focusActive() && opts.focus.apps.includes(pkg);
+function focusUntil() { return opts.focus.to; }
+function focusOpenSheet(a) {
+  openSheet(sh => {
+    sh.appendChild(el('h3', isML(nameOf(a)) ? 'ml' : '', nameOf(a)));
+    sh.appendChild(el('div', 'sub', 'Resting until ' + focusUntil() + '. Take a breath — open it anyway?'));
+    const b = el('div', 'btn-row'); const c = el('button', 'btn', 'Not now'); const g = el('button', 'btn pri', 'Wait 5');
+    c.onclick = closeSheet; g.disabled = true;
+    let n = 5; const t = setInterval(() => { n--; g.textContent = n ? 'Wait ' + n : 'Open anyway'; if (!n) { clearInterval(t); g.disabled = false; } }, 1000);
+    g.onclick = () => { if (g.disabled) return; closeSheet(); open(a); };
+    b.append(c, g); sh.appendChild(b);
+  });
+}
+function focusSheet() {
+  openSheet(sh => {
+    const f = opts.focus;
+    sh.appendChild(el('h3', '', 'Focus'));
+    sh.appendChild(el('div', 'sub', 'Chosen apps rest during these hours: they leave home and the app list, and search asks you to wait 5 seconds.'));
+    const seg = el('div', 'seg');
+    [[true, 'On'], [false, 'Off']].forEach(([v, l]) => { const b = el('button', f.on === v ? 'on' : '', l); b.onclick = () => { f.on = v; saveAll(); favKey = ''; drawerKey = ''; renderFavs(); [...seg.children].forEach(x => x.classList.toggle('on', x === b)); }; seg.appendChild(b); });
+    sh.appendChild(seg);
+    const times = el('div', 'times');
+    const mk = (k, l) => { const w = el('label', 'tf'); w.appendChild(el('span', '', l)); const i = el('input'); i.type = 'time'; i.value = f[k]; i.onchange = () => { f[k] = i.value; saveAll(); favKey = ''; renderFavs(); }; w.appendChild(i); return w; };
+    times.append(mk('from', 'From'), mk('to', 'Until')); sh.appendChild(times);
+    const days = el('div', 'days');
+    ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((l, d) => { const b = el('button', f.days.includes(d) ? 'on' : '', l); b.onclick = () => { f.days = f.days.includes(d) ? f.days.filter(x => x !== d) : [...f.days, d]; b.classList.toggle('on'); saveAll(); favKey = ''; renderFavs(); }; days.appendChild(b); });
+    sh.appendChild(days);
+    sh.appendChild(el('div', 'rgroup', 'Apps that rest'));
+    const o = el('div', 'opts'); sh.appendChild(o);
+    [...apps].sort((x, y) => (f.apps.includes(y.pkg) - f.apps.includes(x.pkg)) || nameOf(x).localeCompare(nameOf(y))).forEach(a => {
+      const r = opt(o, nameOf(a), f.apps.includes(a.pkg) ? '✓' : '', () => { f.apps = f.apps.includes(a.pkg) ? f.apps.filter(x => x !== a.pkg) : [...f.apps, a.pkg]; saveAll(); favKey = ''; drawerKey = ''; renderFavs(); r.querySelector('.v').textContent = f.apps.includes(a.pkg) ? '✓' : ''; });
+    });
+  });
+}
+
+/* ---------- screen time ---------- */
+const hm = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm'; };
+let stText = '';
+function renderScreenTime() {
+  let t = '';
+  if (opts.screenTime && A.usageAccess()) { const u = J(A.usageToday(), {}); if (u.total != null) t = hm(u.total) + ' on screen today'; }
+  if (t === stText) return; stText = t;
+  $('st').textContent = t;
+}
+function usageSheet() {
+  const u = J(A.usageToday(), {});
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', hm(u.total || 0) + ' today'));
+    sh.appendChild(el('div', 'sub', 'Time each app was open since midnight.'));
+    const max = Math.max(1, ...(u.apps || []).map(x => x.ms));
+    (u.apps || []).forEach(x => {
+      const a = appBy(x.pkg); const r = el('div', 'ubar');
+      const top = el('div', 'ut'); top.append(el('span', '', a ? nameOf(a) : x.pkg), el('span', 'v', hm(x.ms)));
+      const bar = el('div', 'ub'); const i = el('i'); i.style.width = (x.ms / max * 100).toFixed(1) + '%'; bar.appendChild(i);
+      r.append(top, bar); sh.appendChild(r);
+    });
+  });
+}
+
+/* ---------- folders ---------- */
+function folderSheet(id) {
+  const f = folders[id]; if (!f) return;
+  openSheet(sh => {
+    sh.appendChild(el('h3', isML(f.name) ? 'ml' : '', f.name));
+    const fl = el('div', 'field'); const inp = el('input'); inp.value = f.name; inp.placeholder = 'Folder name'; fl.appendChild(inp); sh.appendChild(fl);
+    inp.onchange = () => { if (inp.value.trim()) { f.name = inp.value.trim(); saveAll(); favKey = ''; renderFavs(); } };
+    const o = el('div', 'opts'); sh.appendChild(o);
+    f.apps.map(appBy).filter(Boolean).forEach(a => opt(o, nameOf(a), 'remove', () => { f.apps = f.apps.filter(p => p !== a.pkg); saveAll(); favKey = ''; renderFavs(); closeSheet(); setTimeout(() => folderSheet(id), 300); }));
+    opt(o, '+ Add apps', null, () => { closeSheet(); setTimeout(() => pickAppsSheet('Add to ' + f.name, f.apps, sel => { f.apps = sel; saveAll(); favKey = ''; renderFavs(); }), 300); });
+    const i = favs.indexOf('folder:' + id);
+    if (i > 0) opt(o, 'Move up on home', null, () => { [favs[i - 1], favs[i]] = [favs[i], favs[i - 1]]; closeSheet(); refresh(); });
+    opt(o, 'Delete folder (apps stay installed)', null, () => { delete folders[id]; favs = favs.filter(p => p !== 'folder:' + id); closeSheet(); refresh(); }, 'warn');
+  });
+}
+function pickAppsSheet(title, chosen, done) {
+  const sel = new Set(chosen);
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', title));
+    const fl = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Filter'; fl.appendChild(inp); sh.appendChild(fl);
+    const o = el('div', 'opts'); sh.appendChild(o);
+    const draw = () => {
+      o.innerHTML = ''; const f = inp.value.trim().toLowerCase();
+      [...apps].filter(a => !f || nameOf(a).toLowerCase().includes(f) || a.label.toLowerCase().includes(f)).sort((x, y) => nameOf(x).localeCompare(nameOf(y))).forEach(a => {
+        const r = opt(o, nameOf(a), sel.has(a.pkg) ? '✓' : '', () => { sel.has(a.pkg) ? sel.delete(a.pkg) : sel.add(a.pkg); r.querySelector('.v').textContent = sel.has(a.pkg) ? '✓' : ''; });
+      });
+    };
+    inp.oninput = draw; draw();
+    const b = el('div', 'btn-row'); const d = el('button', 'btn pri', 'Done'); d.onclick = () => { done([...sel]); closeSheet(); }; b.appendChild(d); sh.appendChild(b);
+  });
+}
+function addToFolderSheet(a) {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Add to folder'));
+    const o = el('div', 'opts'); sh.appendChild(o);
+    Object.entries(folders).forEach(([id, f]) => opt(o, f.name, f.apps.includes(a.pkg) ? '✓' : '', () => { if (!f.apps.includes(a.pkg)) f.apps.push(a.pkg); favs = favs.filter(p => p !== a.pkg); closeSheet(); refresh(); }));
+    const fl = el('div', 'field'); const inp = el('input'); inp.placeholder = 'New folder name — e.g. Travel'; fl.appendChild(inp); sh.appendChild(fl);
+    const b = el('div', 'btn-row'); const c = el('button', 'btn pri', 'Create folder');
+    c.onclick = () => { const n = inp.value.trim(); if (!n) return; const id = Date.now().toString(36); folders[id] = { name: n, apps: [a.pkg] }; favs = favs.filter(p => p !== a.pkg); favs.push('folder:' + id); openFolders.add(id); closeSheet(); refresh(); };
+    b.appendChild(c); sh.appendChild(b);
+  });
+}
+function shortcutSheet(a) {
+  const list = J(A.shortcuts(a.pkg), []);
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Swipe left on ' + nameOf(a)));
+    sh.appendChild(el('div', 'sub', list.length ? 'Choose what a left swipe opens. These are the shortcuts the app offers right now.' : 'This app offers no shortcuts. Stilla must be your home app to read them.'));
+    const o = el('div', 'opts'); sh.appendChild(o);
+    list.forEach(x => opt(o, x.label, opts.swipe[a.pkg] && opts.swipe[a.pkg].id === x.id ? '✓' : '', () => { opts.swipe[a.pkg] = { id: x.id, label: x.label }; saveAll(); favKey = ''; renderFavs(); closeSheet(); A.toast('Swipe left on ' + nameOf(a) + ' → ' + x.label); }));
+    if (opts.swipe[a.pkg]) opt(o, 'No swipe action', null, () => { delete opts.swipe[a.pkg]; saveAll(); favKey = ''; renderFavs(); closeSheet(); }, 'warn');
   });
 }
 
@@ -565,13 +848,13 @@ function firstChar(a) {
 }
 let drawerKey = '';
 function renderDrawer(force) {
-  const key = JSON.stringify([apps.length, names, hidden, opts.icons, opts.iconTint]);
+  const key = JSON.stringify([apps.length, names, hidden, opts.icons, opts.iconsIn, opts.iconTint, focusActive() && opts.focus.apps]);
   if (!force && key === drawerKey && $('appList').firstChild) return;   // nothing changed: reuse the built list (opens instantly)
   drawerKey = key;
   const outer = $('appList'), scrub = $('scrub');
   outer.innerHTML = ''; scrub.innerHTML = '';
   const list = el('div', 'app-inner'); outer.appendChild(list);
-  const vis = apps.filter(a => !hidden.includes(a.pkg)).sort((a, b) => {
+  const vis = apps.filter(a => !hidden.includes(a.pkg) && !isResting(a.pkg)).sort((a, b) => {
     const ma = isML(nameOf(a).charAt(0)), mb = isML(nameOf(b).charAt(0));
     if (ma !== mb) return ma ? 1 : -1;               // Latin names first, Malayalam after
     return sortKey(a).localeCompare(sortKey(b), ma ? 'ml' : 'en');
@@ -581,9 +864,10 @@ function renderDrawer(force) {
   vis.forEach(a => {
     const f = firstChar(a);
     if (f !== cur) { cur = f; const s = el('div', 'sec', f); s.id = 'sec-' + f; list.appendChild(s); const l = el('span', '', f); l.dataset.k = f; scrub.appendChild(l); }
-    const r = el('div', 'row');
-    if (opts.icons !== 'off') r.appendChild(icon(a));
+    const r = el('div', 'row'); r.dataset.pkg = a.pkg;
+    if (opts.icons !== 'off' && opts.iconsIn === 'everywhere') r.appendChild(icon(a));
     r.appendChild(label(a));
+    const n = opts.notifDots && notifs[a.pkg]; if (n) r.appendChild(el('span', 'dot', n.count > 1 ? String(n.count) : ''));
     press(r, () => open(a), () => appSheet(a));
     list.appendChild(r);
   });
@@ -673,6 +957,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
   h.addEventListener('touchstart', e => { on = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
   h.addEventListener('touchend', e => {
     if (!on) return; on = false;
+    if (rowSwiped) { rowSwiped = false; return; }
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, fast = Date.now() - t0 < 600;
     if (!fast) return;
     if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) A.openWidgets();
@@ -681,7 +966,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
   }, { passive: true });
   // long-press on empty space opens settings
   let lt = null, lx = 0, ly = 0;
-  h.addEventListener('pointerdown', e => { if (e.target.closest('.fav')) return; lx = e.clientX; ly = e.clientY; lt = setTimeout(settingsSheet, 520); });
+  h.addEventListener('pointerdown', e => { if (e.target.closest('.fav, .preview, #media, #clocks, #st, #mlDate')) return; lx = e.clientX; ly = e.clientY; lt = setTimeout(settingsSheet, 520); });
   h.addEventListener('pointermove', e => { if (Math.abs(e.clientX - lx) > 8 || Math.abs(e.clientY - ly) > 8) clearTimeout(lt); });
   ['pointerup', 'pointercancel'].forEach(ev => h.addEventListener(ev, () => clearTimeout(lt)));
   h.addEventListener('contextmenu', e => e.preventDefault());
@@ -710,12 +995,130 @@ function calc(s) {
     return +v.toPrecision(12);
   } catch (e) { return null; }
 }
+/* ---------- search commands, quick settings and converters ---------- */
+const QUICK = [
+  [/^(torch|flash ?light|flash)$/, 'torch', 'Torch on / off'], [/^(wi-?fi)/, 'wifi', 'Wi-Fi'], [/^internet/, 'internet', 'Internet'],
+  [/^(bluetooth|bt)$/, 'bluetooth', 'Bluetooth'], [/^(dnd|do not disturb|silent|silence)/, 'dnd', 'Do Not Disturb'], [/^battery/, 'battery', 'Battery saver'],
+  [/^(location|gps)/, 'location', 'Location'], [/^(airplane|aeroplane|flight)/, 'airplane', 'Airplane mode'], [/^volume/, 'volume', 'Volume'],
+  [/^nfc/, 'nfc', 'NFC'], [/^hotspot/, 'hotspot', 'Hotspot & tethering'], [/^(mobile )?data$/, 'data', 'Mobile data'],
+  [/^(display|brightness)/, 'display', 'Display & brightness'], [/^settings$/, 'settings', 'Settings']
+];
+const CUR_ALIAS = { '€': 'EUR', 'eur': 'EUR', 'euro': 'EUR', 'euros': 'EUR', '£': 'GBP', 'gbp': 'GBP', 'pound': 'GBP', 'pounds': 'GBP', '$': 'USD', 'usd': 'USD', 'dollar': 'USD', 'dollars': 'USD',
+  '₹': 'INR', 'inr': 'INR', 'rs': 'INR', 'rupee': 'INR', 'rupees': 'INR', '¥': 'CNY', 'cny': 'CNY', 'rmb': 'CNY', 'yuan': 'CNY', 'aed': 'AED', 'dirham': 'AED', 'krw': 'KRW', 'won': 'KRW',
+  'jpy': 'JPY', 'yen': 'JPY', 'chf': 'CHF', 'sek': 'SEK', 'nok': 'NOK', 'dkk': 'DKK', 'aud': 'AUD', 'cad': 'CAD', 'sgd': 'SGD', 'qar': 'QAR', 'sar': 'SAR', 'mzn': 'MZN' };
+const CUR_SIGN = { EUR: '€', GBP: '£', USD: '$', INR: '₹', CNY: '¥', JPY: '¥', KRW: '₩' };
+let fx = store.get('fx', null);
+function ensureFx() {
+  if (fx && Date.now() - fx.at < 12 * 36e5) return;
+  if (ensureFx.busy) return; ensureFx.busy = true;
+  const done = t => { const j = J(t, null); if (j && j.rates) { fx = { at: Date.now(), rates: Object.assign({ EUR: 1 }, j.rates) }; store.set('fx', fx); if (document.body.classList.contains('searching')) runSearch(); } ensureFx.busy = false; };
+  fetchText('https://api.frankfurter.dev/v1/latest?base=EUR').then(done).catch(() => fetchText('https://api.frankfurter.app/latest?from=EUR').then(done).catch(() => { ensureFx.busy = false; }));
+}
+const UNITS = {
+  length: { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254 },
+  mass: { kg: 1, g: 0.001, lb: 0.45359237, oz: 0.028349523125, st: 6.35029318 },
+  volume: { l: 1, ml: 0.001, gal: 3.785411784, floz: 0.0295735295625, cup: 0.2365882365 },
+  speed: { kmh: 1, mph: 1.609344, ms: 3.6, kn: 1.852 }
+};
+const UNIT_ALIAS = { km: 'km', kms: 'km', kilometre: 'km', kilometres: 'km', kilometer: 'km', kilometers: 'km', m: 'm', metre: 'm', metres: 'm', meter: 'm', meters: 'm', cm: 'cm', mm: 'mm',
+  mi: 'mi', mile: 'mi', miles: 'mi', yd: 'yd', yard: 'yd', yards: 'yd', ft: 'ft', foot: 'ft', feet: 'ft', in: 'in', inch: 'in', inches: 'in', '"': 'in',
+  kg: 'kg', kgs: 'kg', kilo: 'kg', kilos: 'kg', g: 'g', gram: 'g', grams: 'g', lb: 'lb', lbs: 'lb', pound: 'lb', oz: 'oz', ounce: 'oz', ounces: 'oz', st: 'st', stone: 'st',
+  l: 'l', litre: 'l', litres: 'l', liter: 'l', liters: 'l', ml: 'ml', gal: 'gal', gallon: 'gal', gallons: 'gal', floz: 'floz', cup: 'cup', cups: 'cup',
+  kmh: 'kmh', 'km/h': 'kmh', kph: 'kmh', mph: 'mph', 'm/s': 'ms', ms: 'ms', kn: 'kn', knots: 'kn',
+  c: 'c', '°c': 'c', celsius: 'c', f: 'f', '°f': 'f', fahrenheit: 'f', k: 'k', kelvin: 'k' };
+const UNIT_DEFAULT = { km: 'mi', mi: 'km', m: 'ft', ft: 'm', cm: 'in', in: 'cm', mm: 'in', yd: 'm', kg: 'lb', lb: 'kg', g: 'oz', oz: 'g', st: 'kg', l: 'gal', gal: 'l', ml: 'floz', floz: 'ml', cup: 'ml', kmh: 'mph', mph: 'kmh', ms: 'kmh', kn: 'kmh', c: 'f', f: 'c', k: 'c' };
+const fmtNum = v => v.toLocaleString('en', { maximumFractionDigits: Math.abs(v) >= 100 ? 2 : 4 });
+function convert(raw) {
+  const t = raw.trim().toLowerCase().replace(/,(?=\d{3}\b)/g, '');
+  // currency: "100 eur", "€100", "100 eur to inr", "£20 in rupees"
+  let m = t.match(/^([€£$₹¥])?\s*(\d+(?:\.\d+)?)\s*([a-z€£$₹¥]+)?(?:\s+(?:to|in)\s+([a-z€£$₹¥]+))?$/);
+  if (m && (m[1] || (m[3] && CUR_ALIAS[m[3]]))) {
+    const from = CUR_ALIAS[m[1] || m[3]], to = m[4] ? CUR_ALIAS[m[4]] : null, amt = parseFloat(m[2]);
+    if (from && (!m[4] || to)) {
+      ensureFx();
+      if (!fx) return [{ big: 'Getting today’s rates…' }];
+      if (!fx.rates[from]) return [{ big: from + ' isn’t in the daily ECB rates' }];
+      const targets = to ? [to] : opts.currencies.filter(c => c !== from);
+      return targets.filter(c => fx.rates[c]).map(c => { const v = amt / fx.rates[from] * fx.rates[c]; return { big: (CUR_SIGN[c] || '') + fmtNum(v), tag: c, copy: v.toFixed(2) }; })
+        .concat([{ note: 'ECB rates, ' + new Date(fx.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }]);
+    }
+  }
+  // units: "5 km", "70 kg to lb", "21 c"
+  m = t.match(/^(-?\d+(?:\.\d+)?)\s*([a-z°"/]+(?:\/[a-z]+)?)(?:\s+(?:to|in)\s+([a-z°"/]+(?:\/[a-z]+)?))?$/);
+  if (m && UNIT_ALIAS[m[2]]) {
+    const v = parseFloat(m[1]), from = UNIT_ALIAS[m[2]], to = m[3] ? UNIT_ALIAS[m[3]] : UNIT_DEFAULT[from];
+    if (!to) return null;
+    const temp = { c: x => x, f: x => (x - 32) * 5 / 9, k: x => x - 273.15 }, untemp = { c: x => x, f: x => x * 9 / 5 + 32, k: x => x + 273.15 };
+    let out = null;
+    if (temp[from] && untemp[to]) out = untemp[to](temp[from](v));
+    else for (const g of Object.values(UNITS)) if (g[from] && g[to]) out = v * g[from] / g[to];
+    if (out == null) return null;
+    const lab = { c: '°C', f: '°F', k: 'K', kmh: 'km/h', ms: 'm/s', floz: 'fl oz' };
+    return [{ big: fmtNum(out) + ' ' + (lab[to] || to), copy: String(+out.toFixed(4)) }];
+  }
+  return null;
+}
+function parseTimer(t) {
+  let sec = 0, ok = false;
+  t.replace(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)?/g, (_, n, u) => {
+    ok = true; n = parseFloat(n); u = (u || 'm')[0];
+    sec += u === 'h' ? n * 3600 : u === 's' ? n : n * 60; return '';
+  });
+  return ok ? Math.round(sec) : 0;
+}
+const tlabel = sec => [sec >= 3600 ? Math.floor(sec / 3600) + ' h' : '', sec % 3600 >= 60 ? Math.floor(sec % 3600 / 60) + ' min' : '', sec % 60 ? sec % 60 + ' s' : ''].filter(Boolean).join(' ');
+/* returns true when the query was a command and the normal results should be skipped */
+function searchCommands(raw, row, group, box) {
+  const t = raw.trim(), lo = t.toLowerCase();
+  let m = lo.match(/^(wa|whatsapp)\s+(.+)$/);
+  if (m) {
+    group('WhatsApp');
+    if (!(A.hasContacts() && A.hasContacts() !== 'false')) { row('Allow contacts to message people on WhatsApp', 'allow', () => A.requestContacts()); return true; }
+    const ps = J(A.phones(t.slice(m[1].length).trim()), []);
+    if (!ps.length) row('No contact called “' + t.slice(m[1].length).trim() + '”', '', () => {});
+    ps.forEach(p => row(p.name + '  ' + p.number, 'chat', () => { resetOnReturn = true; A.openUrl('https://wa.me/' + p.number.replace(/[^0-9]/g, '')); }));
+    return true;
+  }
+  const pref = [[/^(yt|youtube)\s+(.+)$/, 'YouTube', q => A.openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(q))],
+    [/^(maps?|m)\s+(.+)$/, 'Maps', q => A.openUrl('geo:0,0?q=' + encodeURIComponent(q))],
+    [/^(sp|spotify)\s+(.+)$/, 'Spotify', q => A.openUrl('spotify:search:' + encodeURIComponent(q))],
+    [/^(c|claude|ask)\s+(.+)$/, 'Claude', q => A.askClaude(q)],
+    [/^(g|web|google)\s+(.+)$/, 'Web', q => A.webSearch(q)],
+    [/^(play|store)\s+(.+)$/, 'Play Store', q => A.openUrl('market://search?q=' + encodeURIComponent(q))]];
+  for (const [re, name, fn] of pref) {
+    m = t.match(new RegExp(re.source, 'i'));
+    if (m) { group(name); row(name + ': ' + m[2], 'go', () => { resetOnReturn = true; closeSearch(); fn(m[2]); }); return true; }
+  }
+  m = lo.match(/^alarm\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(.*)$/);
+  if (m) {
+    let h = +m[1], mi = +(m[2] || 0); if (m[3] === 'pm' && h < 12) h += 12; if (m[3] === 'am' && h === 12) h = 0;
+    if (h < 24 && mi < 60) { group('Alarm'); row('Set alarm for ' + String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') + (m[4] ? ' · ' + m[4] : ''), 'alarm', () => { A.setAlarm(h, mi, m[4] || ''); A.toast('Alarm set'); closeSearch(); }); return true; }
+  }
+  m = lo.match(/^timer\s+(.+)$/);
+  if (m) { const sec = parseTimer(m[1]); if (sec > 0) { group('Timer'); row('Start a ' + tlabel(sec) + ' timer', 'timer', () => { A.setTimer(sec, ''); A.toast('Timer started'); closeSearch(); }); return true; } }
+  const conv = convert(t);
+  if (conv) {
+    group('Convert');
+    conv.forEach(c => {
+      if (c.note) { box.appendChild(el('div', 'rgroup', c.note)); return; }
+      const d = el('div', 'calc conv'); d.append(el('span', '', c.big)); if (c.tag) d.append(el('span', 'tag', c.tag));
+      if (c.copy) press(d, () => { A.copy(c.copy); A.toast('Copied ' + c.copy); });
+      box.appendChild(d);
+    });
+  }
+  if (lo.length >= 2) {
+    const qk = QUICK.filter(([re]) => re.test(lo));
+    if (qk.length) { group('Quick settings'); qk.forEach(([, k, l]) => row(l, 'quick', () => { if (k === 'torch') { const on = A.torch(); A.toast('Torch ' + (on ? 'on' : 'off')); } else { closeSearch(); A.settingsPanel(k); } })); }
+  }
+  return false;
+}
+
 let firstAction = null;
 function runSearch() {
   const raw = q.value, s = raw.trim().toLocaleLowerCase();
   $('bar').querySelector('.search').classList.toggle('has', !!raw);
   const box = $('resList'); box.innerHTML = ''; firstAction = null;
-  if (!s) { box.appendChild(el('div', 'rgroup', 'Type to search apps, contacts and the web')); return; }
+  if (!s) { box.appendChild(el('div', 'rgroup', 'Apps, contacts, maths, 100 eur, 5 km, alarm 6:30, timer 10m, torch, wifi · wa / yt / maps / sp / c + words')); return; }
   const group = t => box.appendChild(el('div', 'rgroup', t));
   const row = (text, tag, fn, extra) => {
     const r = el('div', 'row' + (firstAction ? '' : ' first'));
@@ -726,13 +1129,15 @@ function runSearch() {
     if (!firstAction) firstAction = fn;
     return t;
   };
+  if (searchCommands(raw, row, group, box)) return;
   const v = calc(raw);
   if (v != null) { const c = el('div', 'calc', '= ' + v.toLocaleString('en', { maximumFractionDigits: 10 })); press(c, () => { A.copy(String(v)); A.toast('Copied ' + v); }); box.appendChild(c); }
   const hits = apps.map(a => ({ a, sc: score(a, s) })).filter(x => x.sc > 0).sort((x, y) => y.sc - x.sc || nameOf(x.a).localeCompare(nameOf(y.a))).slice(0, 6);
   if (hits.length) {
     group('Apps');
     hits.forEach(({ a }) => {
-      const t = row(nameOf(a), hidden.includes(a.pkg) ? 'hidden' : '', () => open(a), opts.icons !== 'off' ? icon(a) : null);
+      const resting = isResting(a.pkg);
+      const t = row(nameOf(a), resting ? 'resting till ' + focusUntil() : hidden.includes(a.pkg) ? 'hidden' : '', () => resting ? focusOpenSheet(a) : open(a), opts.icons !== 'off' && opts.iconsIn === 'everywhere' ? icon(a) : null);
       if (names[a.pkg]) t.appendChild(el('span', 'orig', a.label));
       t.parentNode.addEventListener('contextmenu', e => e.preventDefault());
     });
@@ -783,7 +1188,11 @@ function appSheet(a) {
     if (inFav && favs.indexOf(a.pkg) > 0) opt(o, 'Move up on home', null, () => { const i = favs.indexOf(a.pkg); [favs[i - 1], favs[i]] = [favs[i], favs[i - 1]]; closeSheet(); refresh(); });
     if (names[a.pkg]) opt(o, 'Restore original name', a.label, () => { delete names[a.pkg]; closeSheet(); refresh(); });
     opt(o, hidden.includes(a.pkg) ? 'Show in app list' : 'Hide from app list', null, () => { hidden = hidden.includes(a.pkg) ? hidden.filter(p => p !== a.pkg) : [...hidden, a.pkg]; closeSheet(); refresh(); });
+    opt(o, 'Add to folder…', null, () => { closeSheet(); setTimeout(() => addToFolderSheet(a), 300); });
+    opt(o, 'Swipe-left action', opts.swipe[a.pkg] ? opts.swipe[a.pkg].label : 'none', () => { closeSheet(); setTimeout(() => shortcutSheet(a), 300); });
     opt(o, 'App info', null, () => { closeSheet(); A.appInfo(a.pkg); });
+    const sc = J(A.shortcuts(a.pkg), []).slice(0, 4);
+    if (sc.length) { const g = el('div', 'rgroup', 'Shortcuts'); o.before(g); const so = el('div', 'opts'); g.after(so); sc.forEach(x => opt(so, x.label, '↗', () => { closeSheet(); resetOnReturn = true; A.startShortcut(a.pkg, x.id); })); }
     const b = el('div', 'btn-row'); const c = el('button', 'btn', 'Cancel'); const s = el('button', 'btn pri', 'Save');
     c.onclick = closeSheet;
     s.onclick = () => { const v = inp.value.trim(); if (v && v !== a.label) names[a.pkg] = v; else delete names[a.pkg]; closeSheet(); refresh(); };
@@ -807,6 +1216,7 @@ function settingsSheet() {
     opt(o, 'Malayalam font', (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]).ml, () => { closeSheet(); setTimeout(mlFontSheet, 300); });
     const icm = ['off', 'themed', 'original'];
     opt(o, 'App icons', opts.icons, () => { opts.icons = icm[(icm.indexOf(opts.icons) + 1) % 3]; closeSheet(); refresh(); settingsSheet(); });
+    if (opts.icons !== 'off') opt(o, 'Icons shown', opts.iconsIn === 'home' ? 'home only' : 'home & app list', () => { opts.iconsIn = opts.iconsIn === 'home' ? 'everywhere' : 'home'; closeSheet(); refresh(); settingsSheet(); });
     if (opts.icons === 'themed') opt(o, 'Icon colour', opts.iconTint === 'accent' ? 'theme accent' : 'text colour', () => { opts.iconTint = opts.iconTint === 'accent' ? 'ink' : 'accent'; saveAll(); applyTheme(); closeSheet(); settingsSheet(); });
     opt(o, 'Malayalam date', opts.mlCal ? 'on' : 'off', () => { opts.mlCal = !opts.mlCal; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
     if (opts.mlCal) opt(o, 'Naal (star of the day)', opts.naal ? 'on' : 'off', () => { opts.naal = !opts.naal; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
@@ -814,9 +1224,25 @@ function settingsSheet() {
     opt(o, 'Holidays', (opts.countries || []).map(flag).join(' ') || 'none', later(holidaySheet));
     opt(o, '24-hour clock', opts.h24 ? 'on' : 'off', () => { opts.h24 = !opts.h24; saveAll(); tick(); closeSheet(); settingsSheet(); });
     opt(o, 'Weather under the date', opts.weather ? 'on' : 'off', () => { opts.weather = !opts.weather; saveAll(); weather(true); closeSheet(); settingsSheet(); });
+    const na = A.notifAccess();
+    opt(o, 'Notifications on home', na ? (opts.notifDots ? 'on' : 'off') : 'allow', () => { if (!na) { closeSheet(); A.requestNotifAccess(); return; } opts.notifDots = !opts.notifDots; saveAll(); loadNotifs(); favKey = ''; renderFavs(); closeSheet(); settingsSheet(); });
+    opt(o, 'Now playing line', na ? (opts.media ? 'on' : 'off') : 'allow', () => { if (!na) { closeSheet(); A.requestNotifAccess(); return; } opts.media = !opts.media; saveAll(); mediaKey = ''; renderMedia(); closeSheet(); settingsSheet(); });
+    opt(o, 'World clocks', opts.clocks.map(c => c.split('|')[1]).join(', ') || 'none', later(clocksSheet));
+    opt(o, 'Focus', opts.focus.on ? opts.focus.from + '–' + opts.focus.to + ' · ' + opts.focus.apps.length + ' apps' : 'off', later(focusSheet));
+    const ua = A.usageAccess();
+    opt(o, 'Screen time today', ua ? (opts.screenTime ? 'on' : 'off') : 'allow', () => { if (!ua) { closeSheet(); A.requestUsageAccess(); return; } opts.screenTime = !opts.screenTime; saveAll(); stText = 'x'; renderScreenTime(); closeSheet(); settingsSheet(); });
+    opt(o, 'Currencies in search', opts.currencies.join(' · '), later(currencySheet));
     opt(o, 'Contacts in search', A.hasContacts() && A.hasContacts() !== 'false' ? 'on' : 'allow', () => { A.requestContacts(); closeSheet(); });
     if (hidden.length) opt(o, 'Hidden apps', hidden.length, () => { closeSheet(); setTimeout(hiddenSheet, 300); });
     opt(o, 'Back up names & home', null, () => { closeSheet(); setTimeout(backupSheet, 300); });
+  });
+}
+function currencySheet() {
+  const ALL = ['EUR', 'GBP', 'INR', 'USD', 'CNY', 'AED', 'QAR', 'SAR', 'CHF', 'JPY', 'KRW', 'SGD', 'AUD', 'CAD', 'SEK', 'NOK', 'DKK'];
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Currencies')); sh.appendChild(el('div', 'sub', 'Type “100 eur” in search to see it in these. Daily ECB rates; no Mozambican metical, sorry.'));
+    const o = el('div', 'opts'); sh.appendChild(o);
+    ALL.forEach(c => { const r = opt(o, (CUR_SIGN[c] ? CUR_SIGN[c] + '  ' : '') + c, opts.currencies.includes(c) ? '✓' : '', () => { opts.currencies = opts.currencies.includes(c) ? opts.currencies.filter(x => x !== c) : [...opts.currencies, c]; saveAll(); r.querySelector('.v').textContent = opts.currencies.includes(c) ? '✓' : ''; }); });
   });
 }
 function hiddenSheet() {
@@ -844,11 +1270,12 @@ window.onBack = () => {
   if (document.body.classList.contains('drawer')) return closeDrawer();
 };
 window.onHome = () => { if (resetOnReturn) return settleHome(); closeSheet(); closeSearch(); closeDrawer(); };
-window.onResume = () => { if (resetOnReturn) settleHome(); loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false); };
+window.onResume = () => { if (resetOnReturn) settleHome(); loadApps(); loadNotifs(); applyDaily(); renderMedia(); renderScreenTime(); renderClocks(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false); };
 window.onContactsGranted = () => { if (document.body.classList.contains('searching')) runSearch(); A.toast('Contacts now appear in search'); };
 window.onThemeChanged = () => applyTheme();
 
-loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false);
+$('st').onclick = usageSheet;
+loadApps(); loadNotifs(); applyDaily(); applyFonts(); applyTheme(); tick(); renderFavs(); renderMedia(); renderScreenTime(); weather(false); fetchHolidays(false);
 
 /* keep the page pinned: focusing inputs must never scroll the whole screen */
 const pin = () => { if (document.body.scrollTop || document.documentElement.scrollTop || window.scrollY) { document.body.scrollTop = 0; document.documentElement.scrollTop = 0; window.scrollTo(0, 0); } };

@@ -66,7 +66,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
 
-    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4, REQ_IMAGE = 5;
+    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4, REQ_IMAGE = 5, REQ_IMAGES = 6;
     private static final int HOST_ID = 0x5714;
 
     private FrameLayout root;
@@ -133,6 +133,11 @@ public class MainActivity extends Activity {
         setContentView(root);
         applyColors();
         loadWidgets();
+        NotificationWatcher.onChange = () -> {
+            if (web == null) return;
+            web.removeCallbacks(notifPing);
+            web.postDelayed(notifPing, 250);
+        };
 
         if (!prefs.getBoolean("askedLocation", false) && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             prefs.edit().putBoolean("askedLocation", true).apply();
@@ -181,6 +186,8 @@ public class MainActivity extends Activity {
     private boolean isSystemDark() {
         return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
+
+    private final Runnable notifPing = () -> js("window.onNotifChanged && window.onNotifChanged()");
 
     private void js(String code) {
         if (web != null) web.post(() -> web.evaluateJavascript(code, null));
@@ -459,6 +466,14 @@ public class MainActivity extends Activity {
                 final Uri uri = data.getData();
                 new Thread(() -> saveWallpaper(uri)).start();
             }
+        } else if (requestCode == REQ_IMAGES) {
+            if (resultCode == RESULT_OK && data != null) {
+                final List<Uri> uris = new ArrayList<>();
+                if (data.getClipData() != null) {
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+                } else if (data.getData() != null) uris.add(data.getData());
+                if (!uris.isEmpty()) new Thread(() -> saveRotation(uris)).start();
+            }
         } else if (requestCode == REQ_CONFIG) {
             if (resultCode == RESULT_OK) widgetAdded(pendingId);
             else if (pendingId != -1) host.deleteAppWidgetId(pendingId);
@@ -533,37 +548,56 @@ public class MainActivity extends Activity {
 
     private java.io.File wallFile() { return new java.io.File(getFilesDir(), "wall.jpg"); }
 
-    /** Copies the chosen photo (scaled to the screen), then measures how bright the clock area and app-list area are. */
     private void saveWallpaper(Uri uri) {
         try {
-            final int maxW = Math.min(1440, getResources().getDisplayMetrics().widthPixels);
-            android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(getContentResolver(), uri);
-            Bitmap bmp = android.graphics.ImageDecoder.decodeBitmap(src, (decoder, info, s2) -> {
-                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
-                if (w > maxW) decoder.setTargetSize(maxW, Math.round(h * (maxW / (float) w)));
-                decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
-            });
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(wallFile())) {
-                bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
-            }
-            // Crop to the screen's shape (as "cover" does), then sample a small grid.
-            float screenRatio = root.getHeight() / (float) Math.max(1, root.getWidth());
-            int bw = bmp.getWidth(), bh = bmp.getHeight();
-            int cw = bw, ch = Math.round(bw * screenRatio);
-            if (ch > bh) { ch = bh; cw = Math.round(bh / screenRatio); }
-            Bitmap crop = Bitmap.createBitmap(bmp, (bw - cw) / 2, (bh - ch) / 2, cw, ch);
-            Bitmap small = Bitmap.createScaledBitmap(crop, 24, 48, true);
-            JSONObject o = new JSONObject();
-            o.put("url", "file://" + wallFile().getAbsolutePath() + "?v=" + System.currentTimeMillis());
-            o.put("top", avgHex(small, 0, 16));      // clock and date
-            o.put("bottom", avgHex(small, 24, 46));  // favourite apps
-            o.put("all", avgHex(small, 0, 48));
-            bmp.recycle();
-            final String json = o.toString();
-            js("window.onImagePicked && window.onImagePicked(" + json + ")");
+            JSONObject o = processImage(uri, wallFile());
+            js("window.onImagePicked && window.onImagePicked(" + o + ")");
         } catch (Exception e) {
             runOnUiThread(() -> Toast.makeText(this, "Couldn't use that photo", Toast.LENGTH_SHORT).show());
         }
+    }
+
+    /** Several photos for the daily wallpaper: each is copied and measured, then handed to the page as a list. */
+    private void saveRotation(List<Uri> uris) {
+        JSONArray arr = new JSONArray();
+        java.io.File dir = new java.io.File(getFilesDir(), "daily");
+        java.io.File[] old = dir.listFiles();
+        if (old != null) for (java.io.File f : old) //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        int i = 0;
+        for (Uri u : uris) {
+            try { arr.put(processImage(u, new java.io.File(dir, "w" + (i++) + ".jpg"))); } catch (Exception ignored) { }
+        }
+        js("window.onImagesPicked && window.onImagesPicked(" + arr + ")");
+    }
+
+    /** Copies a photo (scaled to the screen), then measures the clock area and the app-list area. */
+    private JSONObject processImage(Uri uri, java.io.File dest) throws Exception {
+        final int maxW = Math.min(1440, getResources().getDisplayMetrics().widthPixels);
+        android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(getContentResolver(), uri);
+        Bitmap bmp = android.graphics.ImageDecoder.decodeBitmap(src, (decoder, info, s2) -> {
+            int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+            if (w > maxW) decoder.setTargetSize(maxW, Math.round(h * (maxW / (float) w)));
+            decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(dest)) {
+            bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
+        }
+        float screenRatio = root.getHeight() / (float) Math.max(1, root.getWidth());
+        int bw = bmp.getWidth(), bh = bmp.getHeight();
+        int cw = bw, ch = Math.round(bw * screenRatio);
+        if (ch > bh) { ch = bh; cw = Math.round(bh / screenRatio); }
+        Bitmap crop = Bitmap.createBitmap(bmp, (bw - cw) / 2, (bh - ch) / 2, cw, ch);
+        Bitmap small = Bitmap.createScaledBitmap(crop, 24, 48, true);
+        JSONObject o = new JSONObject();
+        o.put("url", "file://" + dest.getAbsolutePath() + "?v=" + System.currentTimeMillis());
+        o.put("top", avgHex(small, 0, 16));
+        o.put("bottom", avgHex(small, 24, 46));
+        o.put("all", avgHex(small, 0, 48));
+        bmp.recycle();
+        return o;
     }
 
     private String avgHex(Bitmap b, int y0, int y1) {
@@ -758,6 +792,221 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        // ---------- notifications & media ----------
+        @JavascriptInterface
+        public boolean notifAccess() {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            return nm != null && nm.isNotificationListenerAccessGranted(new android.content.ComponentName(MainActivity.this, NotificationWatcher.class));
+        }
+
+        @JavascriptInterface
+        public void requestNotifAccess() {
+            Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+            i.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new android.content.ComponentName(MainActivity.this, NotificationWatcher.class).flattenToString());
+            try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }
+            catch (Exception e) { start(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+        }
+
+        @JavascriptInterface
+        public String notifications() { return NotificationWatcher.notificationsJson(); }
+
+        @JavascriptInterface
+        public boolean openNotification(String key) { return NotificationWatcher.openNotification(key); }
+
+        @JavascriptInterface
+        public String media() { return NotificationWatcher.mediaJson(); }
+
+        @JavascriptInterface
+        public void mediaAction(String a) { runOnUiThread(() -> NotificationWatcher.media(a)); }
+
+        // ---------- app shortcuts (WhatsApp chats, Maps "home", etc.) ----------
+        @JavascriptInterface
+        public String shortcuts(String pkg) {
+            JSONArray out = new JSONArray();
+            try {
+                android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) getSystemService(LAUNCHER_APPS_SERVICE);
+                if (la == null || !la.hasShortcutHostPermission()) return out.toString();
+                android.content.pm.LauncherApps.ShortcutQuery q = new android.content.pm.LauncherApps.ShortcutQuery();
+                q.setPackage(pkg);
+                q.setQueryFlags(android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC
+                        | android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
+                        | android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+                List<android.content.pm.ShortcutInfo> list = la.getShortcuts(q, android.os.Process.myUserHandle());
+                if (list != null) for (android.content.pm.ShortcutInfo si : list) {
+                    if (!si.isEnabled()) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("id", si.getId());
+                    CharSequence l = si.getShortLabel() != null ? si.getShortLabel() : si.getLongLabel();
+                    o.put("label", l == null ? si.getId() : l.toString());
+                    out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void startShortcut(String pkg, String id) {
+            runOnUiThread(() -> {
+                try {
+                    android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) getSystemService(LAUNCHER_APPS_SERVICE);
+                    la.startShortcut(pkg, id, null, null, android.os.Process.myUserHandle());
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "That shortcut isn't available now", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        // ---------- quick settings from search ----------
+        private boolean torchOn = false;
+
+        @JavascriptInterface
+        public boolean torch() {
+            try {
+                android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE);
+                for (String id : cm.getCameraIdList()) {
+                    Boolean f = cm.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                    if (Boolean.TRUE.equals(f)) { torchOn = !torchOn; cm.setTorchMode(id, torchOn); return torchOn; }
+                }
+            } catch (Exception ignored) { }
+            return false;
+        }
+
+        @JavascriptInterface
+        public void setAlarm(int h, int m, String label) {
+            Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM);
+            i.putExtra(android.provider.AlarmClock.EXTRA_HOUR, h);
+            i.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, m);
+            if (label != null && !label.isEmpty()) i.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
+            i.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+            start(i);
+        }
+
+        @JavascriptInterface
+        public void setTimer(int seconds, String label) {
+            Intent i = new Intent(android.provider.AlarmClock.ACTION_SET_TIMER);
+            i.putExtra(android.provider.AlarmClock.EXTRA_LENGTH, seconds);
+            if (label != null && !label.isEmpty()) i.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, label);
+            i.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+            start(i);
+        }
+
+        @JavascriptInterface
+        public void settingsPanel(String what) {
+            String a;
+            switch (what) {
+                case "wifi": a = Settings.Panel.ACTION_WIFI; break;
+                case "internet": a = Settings.Panel.ACTION_INTERNET_CONNECTIVITY; break;
+                case "volume": a = Settings.Panel.ACTION_VOLUME; break;
+                case "nfc": a = Settings.Panel.ACTION_NFC; break;
+                case "bluetooth": a = Settings.ACTION_BLUETOOTH_SETTINGS; break;
+                case "dnd": a = "android.settings.ZEN_MODE_SETTINGS"; break;
+                case "battery": a = Settings.ACTION_BATTERY_SAVER_SETTINGS; break;
+                case "location": a = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
+                case "airplane": a = Settings.ACTION_AIRPLANE_MODE_SETTINGS; break;
+                case "display": a = Settings.ACTION_DISPLAY_SETTINGS; break;
+                case "hotspot": a = Settings.ACTION_WIRELESS_SETTINGS; break;
+                case "data": a = Settings.ACTION_DATA_USAGE_SETTINGS; break;
+                default: a = Settings.ACTION_SETTINGS;
+            }
+            start(new Intent(a));
+        }
+
+        @JavascriptInterface
+        public String phones(String q) {
+            JSONArray out = new JSONArray();
+            if (!hasContacts() || q == null || q.trim().isEmpty()) return out.toString();
+            Uri uri = Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(q.trim()));
+            String[] proj = {ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY, ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER, ContactsContract.CommonDataKinds.Phone.NUMBER};
+            Set<String> seen = new HashSet<>();
+            try (Cursor c = getContentResolver().query(uri, proj, null, null, null)) {
+                while (c != null && c.moveToNext() && out.length() < 5) {
+                    String num = c.getString(1) != null ? c.getString(1) : c.getString(2);
+                    if (num == null) continue;
+                    num = num.replaceAll("[^0-9+]", "");
+                    if (!seen.add(num)) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("name", c.getString(0));
+                    o.put("number", num);
+                    out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        // ---------- screen time ----------
+        @JavascriptInterface
+        public boolean usageAccess() {
+            try {
+                android.app.AppOpsManager ops = (android.app.AppOpsManager) getSystemService(APP_OPS_SERVICE);
+                return ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), getPackageName()) == android.app.AppOpsManager.MODE_ALLOWED;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void requestUsageAccess() { start(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+
+        /** Today's screen time from app foreground events since midnight: { total, apps:[{pkg,label,ms}] }. */
+        @JavascriptInterface
+        public String usageToday() {
+            JSONObject o = new JSONObject();
+            try {
+                if (!usageAccess()) return o.toString();
+                android.app.usage.UsageStatsManager usm = (android.app.usage.UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0);
+                long start = cal.getTimeInMillis(), now = System.currentTimeMillis();
+                android.app.usage.UsageEvents ev = usm.queryEvents(start, now);
+                java.util.Map<String, Long> open = new java.util.HashMap<>(), total = new java.util.HashMap<>();
+                android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event();
+                while (ev.hasNextEvent()) {
+                    ev.getNextEvent(e);
+                    String pkg = e.getPackageName();
+                    int t = e.getEventType();
+                    if (t == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) {
+                        open.put(pkg, e.getTimeStamp());
+                    } else if (t == android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED || t == android.app.usage.UsageEvents.Event.ACTIVITY_STOPPED) {
+                        Long s0 = open.remove(pkg);
+                        if (s0 != null) total.merge(pkg, e.getTimeStamp() - s0, Long::sum);
+                    }
+                }
+                for (java.util.Map.Entry<String, Long> en : open.entrySet()) total.merge(en.getKey(), now - en.getValue(), Long::sum);
+                total.remove(getPackageName());
+                List<java.util.Map.Entry<String, Long>> list = new ArrayList<>(total.entrySet());
+                Collections.sort(list, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+                long sum = 0;
+                JSONArray apps = new JSONArray();
+                PackageManager pm = getPackageManager();
+                for (java.util.Map.Entry<String, Long> en : list) {
+                    if (pm.getLaunchIntentForPackage(en.getKey()) == null) continue;   // skip system UI, keyboards
+                    sum += en.getValue();
+                    if (apps.length() < 10) {
+                        JSONObject a = new JSONObject();
+                        a.put("pkg", en.getKey());
+                        a.put("ms", en.getValue());
+                        apps.put(a);
+                    }
+                }
+                o.put("total", sum);
+                o.put("apps", apps);
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void pickImages() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+                i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 30);
+                try { startActivityForResult(i, REQ_IMAGES); }
+                catch (Exception e) {
+                    Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+                    g.setType("image/*");
+                    g.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    startActivityForResult(g, REQ_IMAGES);
+                }
+            });
         }
 
         @JavascriptInterface
