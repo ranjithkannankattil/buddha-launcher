@@ -1039,17 +1039,22 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
 
 /* ends of the list: Android-style stretch, and a firm pull down at the top closes the drawer */
 (() => {
-  const L = $('appList'); let y0 = null, edge = 0, pull = 0;
+  const L = $('appList'); let y0 = null, edge = 0, pull = 0, t0 = 0, t1 = 0;
   const inner = () => L.firstChild;
   L.addEventListener('touchstart', e => {
-    y0 = e.touches[0].clientY; pull = 0;
+    y0 = e.touches[0].clientY; pull = 0; t0 = Date.now();
     edge = L.scrollTop <= 0 ? 1 : (L.scrollTop + L.clientHeight >= L.scrollHeight - 1 ? -1 : 0);
     const i = inner(); if (i) i.classList.remove('bounce');
   }, { passive: true });
   L.addEventListener('touchmove', e => {
     if (y0 == null || !edge) return;
     const dy = e.touches[0].clientY - y0;
-    if (edge === 1 && dy > 0 || edge === -1 && dy < 0) {
+    if (edge === 1 && dy > 0) {          // at the top, pulling down: the sheet follows the finger
+      pull = dy; t1 = Date.now();
+      const d = $('drawer'); d.style.transition = 'none'; d.style.transform = 'translateY(' + dy.toFixed(1) + 'px)';
+      return;
+    }
+    if (edge === -1 && dy < 0) {
       pull = Math.abs(dy);
       const i = inner(); if (!i) return;
       i.style.transformOrigin = edge === 1 ? '50% 0' : '50% 100%';
@@ -1059,7 +1064,12 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
   const release = () => {
     const i = inner();
     if (i && i.style.transform) { i.classList.add('bounce'); i.style.transform = ''; }
-    if (edge === 1 && pull > 140) closeDrawer();
+    const d = $('drawer');
+    if (edge === 1 && d.style.transform) {
+      const v = pull / Math.max(1, Date.now() - t0);         // px per ms
+      d.style.transition = ''; d.style.transform = '';
+      if (pull > 110 || (pull > 30 && v > 0.45)) closeDrawer();
+    }
     y0 = null; edge = 0; pull = 0;
   };
   L.addEventListener('touchend', release, { passive: true });
@@ -1070,9 +1080,26 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
 (() => {
   let x0 = 0, y0 = 0, t0 = 0, on = false;
   const h = $('home');
-  h.addEventListener('touchstart', e => { on = true; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); }, { passive: true });
+  let lock = null;   // 'v' once the finger is clearly moving vertically up, 'x' otherwise
+  const favsScrolls = e => { const f = e.target.closest && e.target.closest('.favs'); return f && f.scrollHeight > f.clientHeight + 2 && f.scrollTop + f.clientHeight < f.scrollHeight - 2; };
+  h.addEventListener('touchstart', e => { on = true; lock = null; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); if (favsScrolls(e)) lock = 'x'; }, { passive: true });
+  h.addEventListener('touchmove', e => {
+    if (!on || lock === 'x' || rowSwiped || document.body.classList.contains('away')) return;
+    const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (!lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = (dy < 0 && Math.abs(dy) > Math.abs(dx) * 1.2) ? 'v' : 'x'; if (lock === 'v') renderDrawer(); }
+    if (lock !== 'v') return;
+    const H = innerHeight, d = $('drawer');
+    d.style.transition = 'none'; d.style.transform = 'translateY(' + Math.max(0, H + dy).toFixed(1) + 'px)';
+  }, { passive: true });
   h.addEventListener('touchend', e => {
     if (!on) return; on = false;
+    if (lock === 'v') {
+      const t = e.changedTouches[0], dy = t.clientY - y0, v = -dy / Math.max(1, Date.now() - t0), d = $('drawer');
+      d.style.transition = ''; lock = null;
+      if (-dy > innerHeight * 0.22 || (-dy > 30 && v > 0.45)) { openDrawer(); d.style.transform = ''; }
+      else d.style.transform = '';
+      return;
+    }
     if (rowSwiped) { rowSwiped = false; return; }
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, fast = Date.now() - t0 < 600;
     if (!fast) return;
