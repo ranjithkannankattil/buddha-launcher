@@ -801,3 +801,4 @@ body.has-wall .uphint{color:var(--wink)}
 .app-list{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 28px,#000 calc(100% - 36px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 28px,#000 calc(100% - 36px),transparent 100%)}
 .app-inner.cardlist{padding-top:18px;padding-bottom:30px}
 .left-list,.news-list{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px,#000 calc(100% - 28px),transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 22px,#000 calc(100% - 28px),transparent 100%)}
+.nchips{touch-action:pan-x;overscroll-behavior-x:contain}

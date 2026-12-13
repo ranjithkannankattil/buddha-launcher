@@ -597,7 +597,9 @@ function sideDrag(S, sign, close, O, openO, oSide) {
   let x0 = 0, y0 = 0, t0 = 0, lock = null, way = 0, lx = 0, lt = 0, v = 0;
   const h = $('home');
   const freeze = (...els) => els.forEach(x => { x.style.transition = 'none'; });
-  S.addEventListener('touchstart', e => { x0 = lx = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = lt = Date.now(); lock = null; v = 0; }, { passive: true });
+  S.addEventListener('touchstart', e => { x0 = lx = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = lt = Date.now(); lock = null; v = 0;
+    // a row of chips (or a text field) scrolls on its own: it never moves the page, even when it reaches its end
+    if (e.target.closest && e.target.closest('.nchips, .wchips, input, textarea')) lock = 'x'; }, { passive: true });
   S.addEventListener('touchmove', e => {
     const cx = e.touches[0].clientX, dx = cx - x0, dy = e.touches[0].clientY - y0, now = Date.now();
     if (now > lt) v = 0.6 * v + 0.4 * (cx - lx) / (now - lt); lx = cx; lt = now;
