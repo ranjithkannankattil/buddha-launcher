@@ -60,6 +60,7 @@ function label(a) { const s = el('span', isML(nameOf(a)) ? 'ml' : '', nameOf(a))
 
 function loadApps() {
   apps = J(A.apps(), []);
+  apps.push({ label: 'Stilla', pkg: 'stilla:settings' });   // Stilla itself: opens its settings
   const pk = new Set(apps.map(a => a.pkg));
   if (!favs) {
     const pref = ['com.google.android.dialer', 'com.google.android.apps.messaging', 'com.whatsapp', 'com.android.chrome', 'com.google.android.gm', 'com.google.android.apps.maps', 'com.google.android.GoogleCamera', 'com.anthropic.claude'];
@@ -83,7 +84,7 @@ function press(node, onTap, onLong) {
 }
 // Launch, and tidy the drawer/search away the moment we come back — instantly, with no animation to flicker.
 let resetOnReturn = false;
-function open(a) { resetOnReturn = true; A.launch(a.pkg); setTimeout(() => { if (resetOnReturn && document.visibilityState === 'visible') settleHome(); }, 1200); }
+function open(a) { if (a.pkg.startsWith('stilla:')) { closeSearch(); closeDrawer(); setTimeout(settingsSheet, 250); return; } resetOnReturn = true; A.launch(a.pkg); setTimeout(() => { if (resetOnReturn && document.visibilityState === 'visible') settleHome(); }, 1200); }
 function settleHome() {
   resetOnReturn = false;
   document.body.classList.add('no-anim');
@@ -975,7 +976,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
 /* ---------- global search ---------- */
 const q = $('q');
 function score(a, s) {
-  const fields = [nameOf(a), a.label, a.pkg.split('.').pop()].map(x => x.toLocaleLowerCase());
+  const fields = [nameOf(a), a.label, a.pkg.split('.').pop()].concat(a.pkg === 'stilla:settings' ? ['launcher settings', 'home settings', 'theme', 'wallpaper', 'fonts'] : []).map(x => x.toLocaleLowerCase());
   let best = 0;
   fields.forEach((f, i) => {
     const w = i === 2 ? 0.5 : 1;
@@ -1177,6 +1178,7 @@ function opt(parent, text, value, fn, cls) {
 function refresh() { saveAll(); favKey = ''; renderFavs(); drawerKey = ''; if (document.body.classList.contains('drawer')) renderDrawer(); if (document.body.classList.contains('searching')) runSearch(); }
 
 function appSheet(a) {
+  if (a.pkg.startsWith('stilla:')) { closeSearch(); closeDrawer(); return setTimeout(settingsSheet, 250); }
   openSheet(sh => {
     sh.appendChild(el('h3', isML(nameOf(a)) ? 'ml' : '', nameOf(a)));
     sh.appendChild(el('div', 'sub', names[a.pkg] ? 'Originally “' + a.label + '”' : a.pkg));
