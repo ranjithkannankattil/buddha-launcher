@@ -648,3 +648,26 @@ body.has-wall .app-inner.two .grp{background:none;backdrop-filter:none;-webkit-b
 body.has-wall .app-inner.two .sec{background:var(--glass);color:var(--wink)}
 .app-inner.two .gcols{background-size:1px 100%}
 .app-inner.two .grp{background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}.app-inner.two .gcols{background:none}
+
+/* All apps as modular cards, one card per letter */
+.app-inner.cardlist{display:flex;flex-direction:column;gap:10px;padding:4px 6px 0 14px}
+.app-inner.cardlist .grp{background:var(--tone);border-radius:26px;padding:12px 16px 10px;position:relative;contain:layout}
+body.has-wall .app-inner.cardlist .grp{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.app-inner.cardlist .sec{width:28px;height:28px;margin:0 0 4px;padding:0;border-radius:50%;background:var(--accC);display:grid;place-items:center;font-size:13px;letter-spacing:0;color:var(--onAcc);text-transform:none}
+body.has-wall .app-inner.cardlist .sec{background:color-mix(in srgb,var(--wink) 18%,transparent);color:var(--wink)}
+.app-inner.cardlist .row{border-radius:14px;padding-left:8px;padding-right:8px;margin:0 -8px;transition:background .25s,transform .4s var(--spring)}
+.app-inner.cardlist .row:active{background:var(--tone2);transform:scale(.97)}
+.app-inner.cardlist.two .grp{background-image:none}
+.app-inner.cardlist.two .sec{margin:0 auto 4px}
+.app-inner.cardlist.two .gcols{background:linear-gradient(var(--line),var(--line)) center/1px calc(100% - 8px) no-repeat;column-gap:34px}
+.app-inner.cardlist.two .row{margin:0;padding-left:6px;padding-right:6px}
+body.has-wall .app-inner.cardlist.two .gcols{background-image:linear-gradient(color-mix(in srgb,var(--wink) 30%,transparent),color-mix(in srgb,var(--wink) 30%,transparent))}
+.app-inner.cardlist:not(.two) .row{font-size:calc(19px * var(--fs));padding-top:8px;padding-bottom:8px}
+/* compact cards: the letter sits in the corner, apps start on the first line */
+.app-inner.cardlist{padding-left:0;gap:8px}
+.app-inner.cardlist .grp{padding:6px 14px 6px 14px}
+.app-inner.cardlist .sec,.app-inner.cardlist.two .sec{position:absolute;left:12px;top:12px;margin:0}
+.app-inner.cardlist:not(.two) .gcols{padding-left:38px}
+.app-inner.cardlist.two .gcols{min-height:44px}
+.app-inner.cardlist.two .row{padding-top:11px;padding-bottom:11px}
+.app-inner.cardlist.two .gcols{padding-left:34px;column-gap:28px}

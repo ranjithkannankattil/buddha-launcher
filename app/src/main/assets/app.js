@@ -929,7 +929,7 @@ function firstChar(a) {
 }
 let drawerKey = '';
 function renderDrawer(force) {
-  const key = JSON.stringify([apps.length, names, hidden, opts.favCols, opts.icons, opts.iconsIn, opts.iconTint, focusActive() && opts.focus.apps]);
+  const key = JSON.stringify([apps.length, names, hidden, opts.drawerCols, opts.icons, opts.iconsIn, opts.iconTint, focusActive() && opts.focus.apps]);
   if (!force && key === drawerKey && $('appList').firstChild) return;   // nothing changed: reuse the built list (opens instantly)
   drawerKey = key;
   const outer = $('appList'), scrub = $('scrub');
@@ -942,13 +942,13 @@ function renderDrawer(force) {
   });
   $('appCount').textContent = vis.length;
   let cur = null, grp = list, gi = 0;
-  const cols2 = opts.favCols !== 1;
-  list.classList.toggle('two', cols2);
+  const cols2 = opts.drawerCols !== 1;
+  list.classList.add('cardlist'); list.classList.toggle('two', cols2);
   vis.forEach(a => {
     const f = firstChar(a);
     if (f !== cur) {
       cur = f; const s = el('div', 'sec', f); s.id = 'sec-' + f;
-      if (cols2) { const g = el('div', 'grp'); g.appendChild(s); grp = el('div', 'gcols'); g.appendChild(grp); list.appendChild(g); gi = 0; } else list.appendChild(s);
+      const g = el('div', 'grp'); g.appendChild(s); grp = el('div', 'gcols'); g.appendChild(grp); list.appendChild(g); gi = 0;
       const l = el('span', '', f); l.dataset.k = f; scrub.appendChild(l);
     }
     const r = el('div', 'row' + (cols2 ? (gi++ % 2 ? ' rc' : ' lc') : '')); r.dataset.pkg = a.pkg;

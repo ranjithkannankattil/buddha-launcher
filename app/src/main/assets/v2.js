@@ -151,7 +151,8 @@ function buildSettings(body, titleEl) {
   srow(c, { icon: 'grid', title: 'App icons', value: { off: 'Off', themed: 'Themed', original: 'Original' }[opts.icons] + (opts.icons !== 'off' ? (opts.iconsIn === 'home' ? ' · home only' : ' · everywhere') : ''), onClick: () => pushPage(iconsPage) });
 
   c = section(body, 'Home');
-  srow(c, { icon: 'layers', title: 'Apps in two columns', keys: 'columns grid home apps', toggle: toggle(() => opts.favCols !== 1, v => { opts.favCols = v ? 2 : 1; applyFavCols(); drawerKey = ''; }) });
+  srow(c, { icon: 'layers', title: 'Home apps in two columns', keys: 'columns grid home apps', toggle: toggle(() => opts.favCols !== 1, v => { opts.favCols = v ? 2 : 1; applyFavCols(); }) });
+  srow(c, { icon: 'grid', title: 'All apps in two columns', keys: 'columns grid app list drawer', toggle: toggle(() => opts.drawerCols !== 1, v => { opts.drawerCols = v ? 2 : 1; drawerKey = ''; }) });
   srow(c, { icon: 'grid', title: 'Card layout', keys: 'cards modular minimal', toggle: toggle(() => opts.homeCards !== false, v => { opts.homeCards = v; applyCards(); }) });
   srow(c, { icon: 'cloud', title: 'Weather & city', value: opts.weather ? ((opts.wxCity && opts.wxCity.name) || 'Phone location') : 'Off', onClick: () => pushPage(weatherPage) });
   srow(c, { icon: 'clock', title: '24-hour clock', toggle: toggle(() => opts.h24, v => { opts.h24 = v; tick(); clocksText = ''; renderClocks(); }) });
