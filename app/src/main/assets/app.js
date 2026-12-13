@@ -586,11 +586,22 @@ async function weather(force) {
   const c = store.get('wx', null);
   if (c && c.text) renderWx(c.text);
   if (!force && c && Date.now() - c.at < 30 * 60000) return;
-  const loc = opts.wxCity || (opts.wxGps !== false && J(A.location(), null)) || { lat: 45.4642, lon: 9.19 };
+  const loc = opts.wxCity || (opts.wxGps !== false && J(A.location(), null)) || { lat: 45.4642, lon: 9.19, name: 'Milan' };
   try {
     const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code&timezone=auto');
     const j = await r.json();
-    const text = Math.round(j.current.temperature_2m) + '°|' + wxWord(j.current.weather_code) + '|' + ((opts.wxCity && opts.wxCity.name) || '');
+    let place = (opts.wxCity && opts.wxCity.name) || '';
+    if (!place && !loc.name) {
+      const pc = store.get('wxPlace', null);
+      if (pc && Math.abs(pc.lat - loc.lat) < 0.05 && Math.abs(pc.lon - loc.lon) < 0.05) place = pc.name;
+      else try {
+        const g = await (await fetch('https://photon.komoot.io/reverse?lat=' + loc.lat + '&lon=' + loc.lon + '&limit=1&lang=en')).json();
+        const pr = (g.features && g.features[0] && g.features[0].properties) || {};
+        place = pr.city || pr.town || pr.village || pr.district || pr.county || pr.name || '';
+        if (place) store.set('wxPlace', { lat: loc.lat, lon: loc.lon, name: place });
+      } catch (e) {}
+    }
+    const text = Math.round(j.current.temperature_2m) + '°|' + wxWord(j.current.weather_code) + '|' + (place || loc.name || '');
     store.set('wx', { at: Date.now(), text });
     renderWx(text);
   } catch (e) {}
@@ -1053,8 +1064,38 @@ function score(a, s) {
     else if (f.startsWith(s)) best = Math.max(best, 80 * w);
     else if (f.split(/[\s\-_.]+/).some(p => p.startsWith(s))) best = Math.max(best, 60 * w);
     else if (f.includes(s)) best = Math.max(best, 40 * w);
+    else if (s.length >= 2) best = Math.max(best, fuzzy(f, s) * w);
   });
   return best;
+}
+/* Fuzzy app matching: initials ("gm" → Google Maps), letters in order ("wtsp" → WhatsApp) and small typos ("whatsap", "chorme"). */
+function editDist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur.push(v); low = Math.min(low, v);
+    }
+    if (low > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+function fuzzy(f, s) {
+  const words = f.split(/[\s\-_.]+/).filter(Boolean);
+  if (words.length > 1 && words.map(w => w[0]).join('').startsWith(s)) return 35;
+  if (s.length >= 3) {
+    const max = s.length <= 4 ? 1 : 2;
+    for (const w of words.concat([f.replace(/\s+/g, '')])) {
+      if (editDist(w.slice(0, s.length), s, max) <= max || editDist(w, s, max) <= max) return s.length <= 4 ? 22 : 28;
+    }
+  }
+  let i = 0; for (const ch of f) if (ch === s[i]) i++;
+  if (i === s.length && s.length >= 3 && f[0] === s[0]) return 18;
+  return 0;
 }
 function calc(s) {
   if (!/^[\d\s+\-*/×÷().,%^]+$/.test(s) || !/[+\-*/×÷^%]/.test(s) || !/\d/.test(s)) return null;

@@ -562,7 +562,7 @@ function firstRunOffer() {
     return _onBack();
   };
   const _onHome = window.onHome;
-  window.onHome = () => { closeSettings(); closeLeft(); return _onHome(); };
+  window.onHome = (fromHome) => { closeSettings(); if (fromHome !== false) closeLeft(); return _onHome(); };
   const _onResume = window.onResume;
   window.onResume = () => { _onResume(); maybeAutoBackup(); };
   // the app-list entry for the launcher itself shows the logo with a gear

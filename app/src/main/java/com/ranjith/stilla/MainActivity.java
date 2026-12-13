@@ -158,20 +158,26 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        inFront = false;
         try { host.stopListening(); } catch (Exception ignored) { }
     }
+
+    /** False while another app covers Buddha (between onStop and onResume). Android pauses even a showing launcher before onNewIntent, so stop is the reliable signal. */
+    private boolean inFront = false;
 
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
         js("window.onResume && window.onResume()");
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (panelOpen) closePanel();
-        js("window.onHome && window.onHome()");
+        // Home pressed while Buddha is showing → go to the home page. Coming back from another app → stay where you were (e.g. the widgets screen).
+        if (inFront && panelOpen) closePanel();
+        js("window.onHome && window.onHome(" + inFront + ")");
     }
 
     /** Back (button or gesture): close the widgets screen, else let the page close a sheet/search/drawer. A launcher never exits. */
