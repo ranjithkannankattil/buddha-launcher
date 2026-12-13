@@ -140,7 +140,11 @@ function buildSettings(body, titleEl) {
   const sw = el('div', 'tsw'); (th.sw || [th.bg, th.accent, th.ink]).filter(Boolean).slice(0, 3).forEach(c => { const d = el('i'); d.style.background = c; sw.appendChild(d); });
   tile('theme', 'Theme', th.ml + ' · ' + { auto: 'Auto', light: 'Day', dark: 'Night' }[opts.mode], () => pushPage(themeSheet0), sw);
   tile('image', 'Background', opts.wallDaily ? opts.wallDaily.length + ' daily photos' : opts.wall && opts.wall.url ? 'Photo' : 'None', () => pushPage(wallSheet0));
-  tile('type', 'English font', (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, () => pushPage(enFontSheet0));
+  { const t = el('button', 'sp-tile'); t.append(ico('type'), el('div', 'tt', 'Font'));
+    const en = (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]), ml = (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]);
+    const a = el('div', 'tv', en.name), b = el('div', 'tv ml', ml.ml);
+    a.style.fontFamily = enFamily(opts.enFont); b.style.fontFamily = `'ML-${opts.mlFont}'`;
+    t.append(a, b); t.onclick = () => pushPage(fontsPage); tiles.appendChild(t); }
   tile('size', 'Text size', FS[opts.textScale] + ' · ' + opts.density, () => pushPage(sizeSheet0));
 
   let c = section(body, 'Look');
@@ -148,7 +152,7 @@ function buildSettings(body, titleEl) {
   srow(c, { dup: 1, icon: 'theme', title: 'Theme', value: th.ml + ' · ' + { auto: 'Auto', light: 'Day', dark: 'Night' }[opts.mode], onClick: () => pushPage(themeSheet0), keys: 'colour color dark night' });
   srow(c, { dup: 1, icon: 'image', title: 'Background', value: opts.wallDaily ? opts.wallDaily.length + ' daily photos' : opts.wall && opts.wall.url ? 'Photo' : 'None', onClick: () => pushPage(wallSheet0), keys: 'wallpaper photo' });
   srow(c, { dup: 1, icon: 'type', title: 'English font', value: (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, onClick: () => pushPage(enFontSheet0) });
-  srow(c, { icon: 'ml', title: 'Malayalam font', value: (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]).ml, onClick: () => pushPage(mlFontSheet0) });
+  srow(c, { dup: 1, icon: 'ml', title: 'Malayalam font', value: (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]).ml, onClick: () => pushPage(mlFontSheet0) });
   srow(c, { dup: 1, icon: 'size', title: 'Text size & spacing', value: FS[opts.textScale] + ' · ' + opts.density, onClick: () => pushPage(sizeSheet0) });
   srow(c, { icon: 'grid', title: 'App icons', value: { off: 'Off', themed: 'Themed', original: 'Original' }[opts.icons] + (opts.icons !== 'off' ? (opts.iconsIn === 'home' ? ' · home only' : ' · everywhere') : ''), onClick: () => pushPage(iconsPage) });
 
@@ -747,4 +751,14 @@ function tightenNames(root) {
   const _od = openDrawer; openDrawer = function () { const out = _od.apply(this, arguments); if (!$('appList').dataset.tight) { tightenNames($('appList')); $('appList').dataset.tight = '1'; } return out; };
   document.fonts && document.fonts.ready.then(() => { tightenNames($('favs')); tightenNames($('appList')); });
   window.addEventListener('resize', () => { tightenNames($('favs')); tightenNames($('appList')); });
+}
+
+/* one Font page: English and Malayalam side by side */
+function fontsPage(body, t) {
+  t.textContent = 'Font';
+  const c = section(body, '');
+  const en = EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0], ml = ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0];
+  srow(c, { icon: 'type', title: 'English', value: en.name, onClick: () => pushPage(enFontSheet0), keys: 'english font' });
+  srow(c, { icon: 'ml', title: 'മലയാളം', value: ml.ml, onClick: () => pushPage(mlFontSheet0), keys: 'malayalam font' });
+  srow(c, { icon: 'grid', title: 'Widgets screen font', value: opts.wEn && opts.wEn !== 'same' ? 'Own choice' : 'Same as above', onClick: () => pushPage(widgetFontPage), keys: 'widget font' });
 }
