@@ -99,6 +99,8 @@ public class MainActivity extends Activity {
         w.setDecorFitsSystemWindows(false);
         w.setStatusBarColor(Color.TRANSPARENT);
         w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setNavigationBarContrastEnforced(false);   // no white band behind the navigation buttons
+        w.setStatusBarContrastEnforced(false);
 
         root = new FrameLayout(this);
         web = new WebView(this);

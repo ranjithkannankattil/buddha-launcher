@@ -241,8 +241,12 @@ function applyTheme() {
 function applyWall(p) {
   const w = opts.wall, R = document.documentElement.style;
   document.body.classList.toggle('has-wall', !!(w && w.url));
-  if (!w || !w.url) { $('wall').style.backgroundImage = ''; R.removeProperty('--wall-tint'); return; }
-  $('wall').style.backgroundImage = `url("${w.url}")`;
+  if (!w || !w.url) { R.removeProperty('--wall-img'); R.removeProperty('--wall-tint'); return; }
+  R.setProperty('--wall-img', `url("${w.url}")`);
+  R.setProperty('--wall-op', w.opacity == null ? 1 : w.opacity);
+  R.setProperty('--wall-mono', w.mono || 0);
+  R.setProperty('--wall-blur', (w.blur || 0) + 'px');
+  R.setProperty('--wall-scale', w.blur ? 1.06 : 1);   // hides blurred edges
   const d = w.dim || 0;
   R.setProperty('--wall-tint', d >= 0 ? `rgba(0,0,0,${(d * 0.6).toFixed(2)})` : `rgba(255,255,255,${(-d * 0.6).toFixed(2)})`);
   const ink = rgb(w.ink || '#ffffff'), light = lum(ink) > 0.5;
@@ -254,10 +258,15 @@ function applyWall(p) {
 }
 // Suggest a text colour for the picture. stats come from Java: luminance and average colour of the clock area and the app list area.
 function suggestInk(st) {
-  const areas = [rgb(st.top), rgb(st.bottom)];
-  const d = (opts.wall && opts.wall.dim) || 0;
-  const seen = areas.map(c => d >= 0 ? mix(c, BLACK, d * 0.6) : mix(c, WHITE, -d * 0.6));
-  const t = THEMES.find(x => x.id === opts.palette) || THEMES[0];
+  const w = opts.wall || {}, t = THEMES.find(x => x.id === opts.palette) || THEMES[0];
+  const d = w.dim || 0, op = w.opacity == null ? 1 : w.opacity, mono = w.mono || 0, base = rgb(palette(t, isNight()).bg);
+  // what the eye actually sees: photo → greyed → blended over the theme colour → darkened/lightened
+  const seen = [rgb(st.top), rgb(st.bottom)].map(c => {
+    const g = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let v = mix(c, [g, g, g], mono);
+    v = mix(base, v, op);
+    return d >= 0 ? mix(v, BLACK, d * 0.6) : mix(v, WHITE, -d * 0.6);
+  });
   const avg = mix(seen[0], seen[1], 0.5);
   // candidates: ivory, charcoal, the theme's own colours, and a soft tint of the picture's own hue pushed far from its brightness
   const tintLight = mix(avg, WHITE, 0.85), tintDark = mix(avg, BLACK, 0.8);
@@ -330,7 +339,13 @@ function wallSheet() {
     const tint = el('div', 'tint'), tt = el('div', 't', $('time').textContent), ff = el('div', 'f');
     ff.innerHTML = favs.slice(0, 3).map(p => appBy(p)).filter(Boolean).map(a => nameOf(a).replace(/</g, '&lt;')).join('<br>');
     prev.append(tint, tt, ff); sh.appendChild(prev);
-    const paint = () => { const d = w.dim || 0; tint.style.background = d >= 0 ? `rgba(0,0,0,${d * 0.6})` : `rgba(255,255,255,${-d * 0.6})`; tt.style.color = ff.style.color = w.ink; };
+    prev.style.backgroundImage = 'none'; prev.style.background = 'var(--bg)';
+    const pimg = el('div', 'pimg'); pimg.style.backgroundImage = `url("${w.url}")`; prev.prepend(pimg);
+    const paint = () => {
+      const d = w.dim || 0; tint.style.background = d >= 0 ? `rgba(0,0,0,${d * 0.6})` : `rgba(255,255,255,${-d * 0.6})`;
+      pimg.style.opacity = w.opacity == null ? 1 : w.opacity; pimg.style.filter = `grayscale(${w.mono || 0}) blur(${(w.blur || 0) / 2}px)`;
+      tt.style.color = ff.style.color = w.ink;
+    };
     paint();
     const s = w.stats ? suggestInk(w.stats) : null;
     const note = el('div', 'note'); sh.appendChild(note);
@@ -342,11 +357,17 @@ function wallSheet() {
       if (s) { const cur = suggestInk(w.stats).all.find(x => x.h === w.ink); note.textContent = (w.ink === w.sug ? 'Suggested: ' : 'Text colour: ') + (cur ? cur.n + ' · contrast ' + cur.c.toFixed(1) + ':1' + (cur.c >= 4.5 ? ' (easy to read)' : cur.c >= 3 ? ' (fine for large text)' : ' (hard to read)') : ''); }
     };
     drawInks();
-    sh.appendChild(el('div', 'rgroup', 'Darken or lighten the photo'));
-    const r = el('input'); r.type = 'range'; r.min = -100; r.max = 100; r.value = Math.round((w.dim || 0) * 100);
-    r.oninput = () => { w.dim = r.value / 100; paint(); drawInks(); };
-    r.onchange = () => { saveAll(); applyTheme(); };
-    sh.appendChild(r);
+    const slider = (title, min, max, get, set) => {
+      sh.appendChild(el('div', 'rgroup', title));
+      const r = el('input'); r.type = 'range'; r.min = min; r.max = max; r.value = get();
+      r.oninput = () => { set(+r.value); paint(); drawInks(); applyTheme(); };
+      r.onchange = () => { saveAll(); };
+      sh.appendChild(r);
+    };
+    slider('Darken or lighten', -100, 100, () => Math.round((w.dim || 0) * 100), v => { w.dim = v / 100; });
+    slider('Photo strength (transparency)', 10, 100, () => Math.round((w.opacity == null ? 1 : w.opacity) * 100), v => { w.opacity = v / 100; });
+    slider('Monochrome', 0, 100, () => Math.round((w.mono || 0) * 100), v => { w.mono = v / 100; });
+    slider('Soft focus (blur)', 0, 24, () => w.blur || 0, v => { w.blur = v; });
     const b = el('div', 'btn-row');
     const sug = el('button', 'btn', 'Use suggestion'); sug.onclick = () => { const x = suggestInk(w.stats); w.ink = w.sug = x.best.h; saveAll(); applyTheme(); paint(); drawInks(); A.tick(); };
     const other = el('button', 'btn', 'Change photo'); other.onclick = () => { closeSheet(); A.pickImage(); };
@@ -520,7 +541,7 @@ function renderDateLines() {
       $('mlDate').onclick = () => A.toast(nl.name + ' until ' + nl.ends.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
     }
   } else $('mlDate').textContent = '';
-  $('dayNum').textContent = opts.weekNo ? 'Day ' + dayOfYear(d) + ' · W' + isoWeek(d) : '';
+  $('dayNum').textContent = opts.weekNo ? 'W' + isoWeek(d) + ' · Day ' + dayOfYear(d) : '';
   $('dateRow2').style.display = opts.mlCal || opts.weekNo ? '' : 'none';
   const box = $('hol'); box.innerHTML = '';
   if (!(opts.countries || []).length) return;
@@ -553,18 +574,22 @@ function holidaySheet() {
 
 /* ---------- weather (one quiet line) ---------- */
 function wxWord(c) { return c === 0 ? 'clear' : c <= 2 ? 'partly cloudy' : c === 3 ? 'cloudy' : c <= 48 ? 'fog' : c <= 57 ? 'drizzle' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'showers' : c <= 86 ? 'snow' : 'storm'; }
+function renderWx(text) {
+  const [t, w] = text.includes('|') ? text.split('|') : [text.split(' ')[0], text.split(' ').slice(1).join(' ')];
+  $('wx').innerHTML = ''; $('wx').append(el('span', 'wt', t), el('span', 'ww', w || ''));
+}
 async function weather(force) {
-  if (!opts.weather) { $('wx').textContent = ''; return; }
+  if (!opts.weather) { $('wx').innerHTML = ''; return; }
   const c = store.get('wx', null);
-  if (c && c.text) $('wx').textContent = c.text;
+  if (c && c.text) renderWx(c.text);
   if (!force && c && Date.now() - c.at < 30 * 60000) return;
   const loc = J(A.location(), null) || { lat: 45.4642, lon: 9.19 };
   try {
     const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code&timezone=auto');
     const j = await r.json();
-    const text = Math.round(j.current.temperature_2m) + '° ' + wxWord(j.current.weather_code);
+    const text = Math.round(j.current.temperature_2m) + '°|' + wxWord(j.current.weather_code);
     store.set('wx', { at: Date.now(), text });
-    $('wx').textContent = text;
+    renderWx(text);
   } catch (e) {}
 }
 
@@ -704,18 +729,58 @@ function renderClocks() {
   const k = JSON.stringify(parts); if (k === clocksText) return; clocksText = k;
   const box = $('clocks'); box.innerHTML = '';
   parts.forEach(([n, t]) => { const c = el('span', 'ck'); c.append(el('span', 'ckn', n), el('span', 'ckt', t)); box.appendChild(c); });
+  layoutClocks();
 }
+/* One row for up to 4 cities, otherwise balanced rows (7 → 4 + 3); fewer columns only if a time itself won't fit. */
+function layoutClocks() {
+  const box = $('clocks'), cells = [...box.children], n = cells.length; if (!n) return;
+  const W = box.clientWidth || (window.innerWidth - 60);
+  let cols = n <= 4 ? n : Math.ceil(n / Math.ceil(n / 4));
+  const timeW = Math.max(...cells.map(c => c.lastChild.scrollWidth)) + 10;
+  while (cols > 1 && W / cols < timeW) cols--;
+  const rows = Math.ceil(n / cols); cols = Math.ceil(n / rows);
+  box.style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))';
+  box.style.columnGap = (cols <= 2 ? 28 : 12) + 'px';
+}
+window.addEventListener('resize', () => setTimeout(layoutClocks, 60));
 function clocksSheet() {
+  const MAX = 8;
   openSheet(sh => {
-    sh.appendChild(el('h3', '', 'World clocks')); sh.appendChild(el('div', 'sub', 'Up to five, shown under the date. Cities in your own time zone are left out automatically.'));
-    const o = el('div', 'opts'); sh.appendChild(o);
-    CITY_LIST.forEach(([tz, name]) => {
-      const k = tz + '|' + name, on = () => opts.clocks.includes(k);
-      const r = opt(o, name, on() ? '✓' : '', () => {
-        if (on()) opts.clocks = opts.clocks.filter(x => x !== k); else if (opts.clocks.length < 5) opts.clocks.push(k); else return A.toast('Five is the most');
-        saveAll(); clocksText = ''; renderClocks(); r.querySelector('.v').textContent = on() ? '✓' : ''; A.tick();
+    sh.appendChild(el('h3', '', 'World clocks'));
+    sh.appendChild(el('div', 'sub', 'Up to ' + MAX + ' cities. The row arranges itself to fit. Cities in your own time zone are hidden automatically.'));
+    const mine = el('div', 'opts'); sh.appendChild(mine);
+    const drawMine = () => {
+      mine.innerHTML = '';
+      if (!opts.clocks.length) mine.appendChild(el('div', 'note', 'No cities yet — search below.'));
+      opts.clocks.forEach((k, i) => {
+        const [tz, name] = k.split('|');
+        const r = opt(mine, name, tz.split('/').pop().replace(/_/g, ' ') + '   ✕', () => { opts.clocks.splice(i, 1); saveAll(); clocksText = ''; renderClocks(); drawMine(); A.tick(); });
+        if (i > 0) { const up = el('span', 'v', '↑'); up.style.marginLeft = '10px'; up.onclick = e => { e.stopPropagation(); [opts.clocks[i - 1], opts.clocks[i]] = [opts.clocks[i], opts.clocks[i - 1]]; saveAll(); clocksText = ''; renderClocks(); drawMine(); }; r.appendChild(up); }
       });
-    });
+    };
+    drawMine();
+    const add = (tz, name) => {
+      const k = tz + '|' + name;
+      if (opts.clocks.includes(k)) return;
+      if (opts.clocks.length >= MAX) return A.toast(MAX + ' is the most');
+      opts.clocks.push(k); saveAll(); clocksText = ''; renderClocks(); drawMine(); A.tick();
+    };
+    sh.appendChild(el('div', 'rgroup', 'Add a city'));
+    const fl = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Search any city — Kochi, Doha, Perth…'; fl.appendChild(inp); sh.appendChild(fl);
+    const res = el('div', 'opts'); sh.appendChild(res);
+    const suggest = () => { res.innerHTML = ''; CITY_LIST.filter(([tz, n]) => !opts.clocks.includes(tz + '|' + n)).slice(0, 10).forEach(([tz, n]) => opt(res, n, tz.split('/')[0].replace('America', 'Americas'), () => { add(tz, n); suggest(); })); };
+    let tmr = null;
+    inp.oninput = () => {
+      clearTimeout(tmr); const q = inp.value.trim();
+      if (q.length < 2) return suggest();
+      tmr = setTimeout(() => fetchText('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&name=' + encodeURIComponent(q)).then(t => {
+        const list = (J(t, {}).results || []).filter(x => x.timezone);
+        res.innerHTML = '';
+        if (!list.length) { res.appendChild(el('div', 'note', 'No match — try the nearest big city.')); return; }
+        list.forEach(x => opt(res, x.name, [x.admin1, x.country].filter(Boolean).join(', '), () => { add(x.timezone, x.name); inp.value = ''; suggest(); }));
+      }).catch(() => { res.innerHTML = ''; res.appendChild(el('div', 'note', 'Offline — pick from the list instead.')); suggest(); }), 300);
+    };
+    suggest();
   });
 }
 
