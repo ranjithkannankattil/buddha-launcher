@@ -741,7 +741,15 @@ applyFavCols();
 function tightenNames(root) {
   if (!root) return;
   const spans = root.querySelectorAll('.fav > span:not(.dot):not(.ph):not(.mi), .row > span:not(.dot):not(.ph):not(.mi)');
-  spans.forEach(s => { s.style.width = ''; });
+  spans.forEach(s => {
+    s.style.width = '';
+    // keep every word whole: Malayalam has no spaces inside a word, so the browser would otherwise break it between letters
+    if (!s.dataset.words && s.childElementCount === 0 && /\s/.test(s.textContent.trim())) {
+      const words = s.textContent.trim().split(/\s+/); s.textContent = '';
+      words.forEach((w, i) => { if (i) s.appendChild(document.createTextNode(' ')); s.appendChild(el('span', 'w', w)); });
+      s.dataset.words = '1';
+    } else if (!s.dataset.words && s.childElementCount === 0) { s.classList.add('one'); s.dataset.words = '1'; }
+  });
   const r = document.createRange();
   spans.forEach(s => {
     if (!s.offsetParent) return;
@@ -833,17 +841,17 @@ function newsPage(body, t) {
   body.appendChild(el('div', 'note', 'Swipe from right to left on home to open your news. Headlines come from Google News; tap one to read it.'));
   const top = section(body, '');
   srow(top, { icon: 'news', title: 'News screen', keys: 'news on off', toggle: { get: () => opts.newsOn !== false, set: v => { opts.newsOn = v; saveAll(); } } });
-  const c = section(body, 'Your news');
+  const c = section(body, 'Your news'); c.classList.add('rmlist');
   const draw = () => {
     c.innerHTML = '';
     newsFeeds().forEach((f, i) => srow(c, { icon: f.q ? 'search' : 'news', title: f.label, value: (f.q ? 'Search' : 'Topic') + ' · ' + (NEWS_ED[f.ed] || NEWS_ED['GB:en'])[0], onClick: () => {
       const l = newsFeeds().slice(); if (l.length <= 1) return A.toast('Keep at least one');
       l.splice(i, 1); opts.newsFeeds = l; saveAll(); draw(); A.toast('Removed ' + f.label);
     } }));
-    c.appendChild(el('div', 'note small', 'Tap one to remove it.'));
+    c.appendChild(el('div', 'note small', 'Tap × to stop following.'));
   };
   draw();
-  const add = section(body, 'Add');
+  const add = section(body, 'Add'); add.classList.add('padded');
   let ed = opts.newsEd || 'GB:en';
   const edRow = el('div', 'wchips'); add.appendChild(el('div', 'note small', 'Language and region'));
   add.appendChild(edRow);
@@ -856,9 +864,12 @@ function newsPage(body, t) {
     opts.newsFeeds = newsFeeds().concat([{ k, ed, label: k === 'TOP' && ed === 'IN:ml' ? 'മലയാളം' : lab }]); saveAll(); draw(); A.toast('Added ' + n);
   }; tp.appendChild(b); });
   add.appendChild(el('div', 'note small', 'A place, person or subject — e.g. Kerala, Milan, Rovuma LNG'));
-  const f = el('label', 'wfield'); const inp = el('input'); inp.placeholder = 'Follow…'; f.appendChild(inp); add.appendChild(f);
-  inp.onkeydown = e => { if (e.key !== 'Enter') return; const q = inp.value.trim(); if (!q) return;
+  const f = el('form', 'wfield nfollow'); const inp = el('input'); inp.placeholder = 'Follow…'; inp.enterKeyHint = 'done'; inp.type = 'text';
+  const go = el('button', 'wbtn pri', 'Follow'); go.type = 'submit'; f.append(inp, go); add.appendChild(f);
+  const follow = () => { const q = inp.value.trim(); if (!q) return;
     opts.newsFeeds = newsFeeds().concat([{ q, ed, label: q }]); saveAll(); inp.value = ''; inp.blur(); draw(); A.toast('Following ' + q); };
+  f.onsubmit = e => { e.preventDefault(); follow(); };
+  inp.onkeydown = e => { if (e.key === 'Enter' || e.keyCode === 13 || e.key === 'Tab') { e.preventDefault(); follow(); } };
 }
 (() => {
   $('newsTune').appendChild(ico('tune')); $('newsRef').appendChild(ico('refresh'));
@@ -867,4 +878,12 @@ function newsPage(body, t) {
   let x0 = 0, y0 = 0; const R = $('right');
   R.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   R.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) closeRight(); }, { passive: true });
+})();
+
+/* All apps: if the list ever comes to rest a few pixels short of the top, settle it at the top */
+(() => {
+  const L = $('appList'); let t = 0, touching = false;
+  L.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+  L.addEventListener('touchend', () => { touching = false; }, { passive: true });
+  L.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { if (!touching && L.scrollTop > 0 && L.scrollTop < 40) L.scrollTo({ top: 0, behavior: 'smooth' }); }, 140); }, { passive: true });
 })();

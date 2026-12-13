@@ -753,3 +753,25 @@ body.away-l #home{transform:translateX(-22%);opacity:0;pointer-events:none}
 .chip2.on{background:var(--accent);color:var(--bg)}
 .note.small{font-size:12.5px;margin:10px 4px 6px}
 .chip2.light.on{background:var(--accent);color:var(--bg)}
+/* words never split; a one-word name stays on one line */
+.fav span.w,.row span.w,.fav > span.one,.row > span.one{white-space:nowrap}
+.app-inner.cardlist .grp{content-visibility:visible;contain-intrinsic-size:none;contain:none}
+.app-inner.cardlist.two .row{font-size:calc(16px * var(--fs))}
+.app-inner.cardlist.two .row:has(> img,> .ph,> .mi){font-size:calc(15px * var(--fs))}
+.app-inner.cardlist.two .row > :is(img,.mi){width:24px;height:24px;flex-basis:24px;object-fit:contain}
+.fav span.w,.row span.w,.fav > span.one,.row > span.one{white-space:nowrap!important}
+.nfollow{display:flex;gap:8px;align-items:center;padding-right:6px}.nfollow input{flex:1;min-width:0}.nfollow .wbtn{flex:none;height:40px;padding:0 18px;border-radius:20px}
+/* elegant chips and fields inside setting cards: breathing room from the edges */
+.sp-card.padded{padding:6px 16px 18px}
+.sp-card.padded > .note.small{margin:14px 2px 8px;font-size:12.5px;color:var(--label)}
+.sp-card.padded > .wchips{display:flex;flex-wrap:wrap;gap:8px;padding:0}
+.sp-card.padded .chip2{height:34px;padding:0 15px;border-radius:12px;font-size:14px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent);transition:background .25s,color .25s,box-shadow .25s,transform .35s var(--spring)}
+.sp-card.padded .chip2:active{transform:scale(.95)}
+.sp-card.padded .chip2.on{background:var(--ink);color:var(--bg);box-shadow:none}
+.sp-card.padded .nfollow{margin-top:4px;background:var(--bg);border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 16%,transparent);border-radius:14px;padding:4px 4px 4px 14px;height:auto}
+.sp-card.padded .nfollow:focus-within{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.sp-card.padded .nfollow input{height:40px;border:0;background:transparent;font-size:15px}
+.sp-card.padded .nfollow .wbtn{height:38px;border-radius:11px;background:var(--ink);color:var(--bg);border:0;padding:0 16px;font-size:14px}
+.rmlist > .note.small{margin:4px 18px 14px}
+.rmlist .sp-row .chev{display:none}
+.rmlist .sp-row::after{content:"×";font-size:22px;line-height:1;color:var(--label);width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--tone2);flex:none}
