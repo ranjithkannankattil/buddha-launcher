@@ -881,6 +881,11 @@ public class MainActivity extends Activity {
                 Canvas c = new Canvas(bmp);
                 layer.setBounds(-pad, -pad, size + pad, size + pad);   // adaptive layers are 108dp with a 72dp visible centre
                 layer.draw(c);
+                // No proper monochrome icon (the app only has a full-colour picture as its layer): if the shape fills
+                // most of the square it would show as a solid box, so return nothing and Buddha draws the first letter in a circle.
+                int[] px = new int[size * size]; bmp.getPixels(px, 0, size, 0, 0, size, size);
+                int solid = 0; for (int p : px) if ((p >>> 24) > 200) solid++;
+                if (solid > px.length * 0.55) { bmp.recycle(); return ""; }
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, bos);
                 bmp.recycle();
