@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace 'com.ranjith.stilla'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.ranjith.stilla'
         minSdk 31
-        targetSdk 35
+        targetSdk 36
         // Each GitHub build gets a higher number, so a new APK installs over the old one.
         versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
         versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')

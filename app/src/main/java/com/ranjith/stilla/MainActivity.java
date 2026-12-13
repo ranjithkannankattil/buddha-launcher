@@ -131,6 +131,8 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
 
         setContentView(root);
+        // Android 13+ (and required from target API 36): back arrives through this callback, not onBackPressed
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         applyColors();
         loadWidgets();
         NotificationWatcher.onChange = () -> {
@@ -170,12 +172,15 @@ public class MainActivity extends Activity {
         js("window.onHome && window.onHome()");
     }
 
-    @Override
-    @SuppressWarnings("deprecation")
-    public void onBackPressed() {
+    /** Back (button or gesture): close the widgets screen, else let the page close a sheet/search/drawer. A launcher never exits. */
+    private void handleBack() {
         if (panelOpen) closePanel();
         else js("window.onBack && window.onBack()");
     }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() { handleBack(); }   // only used on older Android versions
 
     @Override
     public void onConfigurationChanged(Configuration c) {

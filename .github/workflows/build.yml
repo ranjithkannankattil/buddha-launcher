@@ -23,16 +23,27 @@ jobs:
         with:
           gradle-version: 8.14.3
 
-      - name: Build
-        run: gradle assembleRelease --no-daemon
+      - name: Build APK and Play bundle
+        run: set -o pipefail; gradle assembleRelease bundleRelease --no-daemon 2>&1 | tee build.log
 
-      - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk stilla.apk
+      - name: Save the build log on failure (branch ci-log)
+        if: failure()
+        run: |
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout --orphan ci-log && git rm -rqf --cached . && git add -f build.log
+          git commit -qm "Build log for ${GITHUB_SHA::7}" && git push -fq origin ci-log
+
+      - name: Collect files
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk stilla.apk
+          cp app/build/outputs/bundle/release/app-release.aab stilla.aab
 
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
           name: Stilla 1.${{ github.run_number }}
-          files: stilla.apk
+          files: |
+            stilla.apk
+            stilla.aab
           make_latest: true
