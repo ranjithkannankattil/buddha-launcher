@@ -678,3 +678,9 @@ dateKey = ''; renderDateLines(); clocksText = ''; renderClocks();
 /* ---------- home apps in one or two columns ---------- */
 function applyFavCols() { document.body.classList.toggle('fav2', opts.favCols !== 1); }
 applyFavCols();
+
+/* ---------- week & day chips sit right under the clock ---------- */
+(function chipsUnderClock() {
+  const time = $('time'), top = time.parentNode, col = el('div', 'tcol');
+  top.insertBefore(col, time); col.append(time, $('dayNum'));
+})();

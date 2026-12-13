@@ -596,3 +596,14 @@ body.fav2 .fav-wrap{min-width:0}
 body.fav2 .fav-wrap.folder.open,body.fav2 .fav-wrap:has(> :nth-child(2)),body.fav2 .favs > :not(.fav-wrap){grid-column:1/-1}
 body.fav2.cards .favs .fav{margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:18px}
 body.fav2 .fav img,body.fav2 .fav .ph{width:24px;height:24px;flex-basis:24px}
+/* chips under the clock */
+.tcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tcol .daynum:empty{display:none}
+.cards .date2{margin-top:4px}
+.cards .hero .date{margin-top:12px}
+/* two columns meeting at a centre line */
+body.fav2 .favs{column-gap:34px;background:linear-gradient(var(--line),var(--line)) center/1px calc(100% - 40px) no-repeat;background-position:50% 60%}
+body.has-wall.fav2 .favs{background-image:linear-gradient(color-mix(in srgb,var(--wink) 35%,transparent),color-mix(in srgb,var(--wink) 35%,transparent))}
+body.fav2 .favs > .fav-wrap:nth-child(odd):not(.folder.open) .fav{justify-content:flex-end;text-align:right}
+body.fav2 .favs > .fav-wrap:nth-child(odd) .fav > .dot{order:-1}
+body.fav2 .favs{background-size:1px calc(100% - 26px);background-position:50% 14px}
