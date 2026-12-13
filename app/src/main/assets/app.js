@@ -9,7 +9,7 @@ const A = window.Android || {
   toast: t => console.log('toast', t), copy: t => console.log('copy', t),
   location: () => '', isDark: () => false, setTheme: () => {},
   hasContacts: () => false, requestContacts: () => {}, contacts: () => '[]', openContact: () => {},
-  openWidgets: () => console.log('widgets'), tick: () => {}, haptic: () => {}, expandNotifications: () => console.log('notifications')
+  openWidgets: () => console.log('widgets'), tick: () => {}, haptic: () => {}, pickImage: () => console.log('pick'), removeImage: () => {}, expandNotifications: () => console.log('notifications')
 };
 const $ = id => document.getElementById(id);
 const J = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
@@ -25,7 +25,8 @@ let apps = [];                               // [{label, pkg}]
 let names = store.get('names', {});          // pkg -> custom name (any script)
 let favs = store.get('favs', null);          // [pkg]
 let hidden = store.get('hidden', []);        // [pkg]
-let opts = Object.assign({ theme: 'auto', icons: false, h24: true, weather: true }, store.get('opts', {}));
+let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari' }, store.get('opts', {}));
+if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); };
 const nameOf = a => names[a.pkg] || a.label;
 const iconCache = {};
@@ -61,11 +62,258 @@ function press(node, onTap, onLong) {
 }
 function open(a) { closeSearch(); A.launch(a.pkg); setTimeout(() => { closeDrawer(); }, 350); }
 
-/* ---------- theme ---------- */
+/* ---------- fonts ---------- */
+const EN_FONTS = [
+  { id: 'inter', name: 'Inter', kind: 'Modern', file: 'inter', w: [300, 400, 500] },
+  { id: 'jost', name: 'Jost', kind: 'Modern', file: 'jost', w: [300, 400, 500, 700] },
+  { id: 'poppins', name: 'Poppins', kind: 'Modern', file: 'poppins', w: [300, 400, 500, 700], size: 0.94 },
+  { id: 'montserrat', name: 'Montserrat', kind: 'Modern', file: 'montserrat', w: [300, 400, 500, 700], size: 0.94 },
+  { id: 'raleway', name: 'Raleway', kind: 'Modern', file: 'raleway', w: [300, 400, 500, 700] },
+  { id: 'cormorant', name: 'Cormorant', kind: 'Classic', file: 'cormorant-garamond', w: [300, 400, 500, 700], size: 1.14 },
+  { id: 'playfair', name: 'Playfair', kind: 'Classic', file: 'playfair-display', w: [400, 500, 700] },
+  { id: 'lora', name: 'Lora', kind: 'Classic', file: 'lora', w: [400, 500, 700] },
+  { id: 'plex', name: 'IBM Plex Mono', kind: 'Terminal', file: 'ibm-plex-mono', w: [300, 400, 500, 700], size: 0.9 },
+  { id: 'courier', name: 'Courier Prime', kind: 'Typewriter', file: 'courier-prime', w: [400, 700], size: 0.94 },
+  { id: 'phone', name: 'Phone font', kind: 'System', system: true }
+];
+// SMC = Swathanthra Malayalam Computing, RIT = Rachana Institute of Typography. All SIL Open Font License.
+const ML_FONTS = [
+  { id: 'manjari', ml: 'മഞ്ജരി', name: 'Manjari', by: 'SMC', files: [['Manjari-Regular', 400], ['Manjari-Bold', 700]] },
+  { id: 'gayathri', ml: 'ഗായത്രി', name: 'Gayathri', by: 'SMC', files: [['Gayathri-Regular', 400], ['Gayathri-Bold', 700]] },
+  { id: 'chilanka', ml: 'ചിലങ്ക', name: 'Chilanka', by: 'SMC', files: [['Chilanka-Regular']] },
+  { id: 'malini', ml: 'മാലിനി', name: 'Malini', by: 'SMC', files: [['Malini-VF']] },
+  { id: 'nupuram', ml: 'നൂപുരം', name: 'Nupuram', by: 'SMC', files: [['Nupuram-VF']] },
+  { id: 'nupuramcal', ml: 'നൂപുരം കാലിഗ്രഫി', name: 'Nupuram Calligraphy', by: 'SMC', files: [['Nupuram-Calligraphy-VF']] },
+  { id: 'nupuramdisp', ml: 'നൂപുരം ഡിസ്‌പ്ലേ', name: 'Nupuram Display', by: 'SMC', files: [['Nupuram-Display']] },
+  { id: 'nupuramdots', ml: 'നൂപുരം ഡോട്സ്', name: 'Nupuram Dots', by: 'SMC', files: [['Nupuram-Dots']] },
+  { id: 'rachana', ml: 'രചന', name: 'Rachana', by: 'RIT', files: [['RIT-Rachana-Regular', 400], ['RIT-Rachana-Bold', 700]] },
+  { id: 'meera', ml: 'മീര', name: 'Meera New', by: 'RIT', files: [['RIT-MeeraNew']] },
+  { id: 'sundar', ml: 'സുന്ദർ', name: 'Sundar', by: 'RIT', files: [['RIT-Sundar']] },
+  { id: 'tnjoy', ml: 'ടി.എൻ. ജോയ്', name: 'TN Joy', by: 'RIT', files: [['RIT-tnjoy-regular', 400], ['RIT-tnjoy-bold', 700]] },
+  { id: 'keraleeyam', ml: 'കേരളീയം', name: 'Keraleeyam', by: 'RIT', files: [['RIT-Keraleeyam-Bold']] },
+  { id: 'uroob', ml: 'ഉറൂബ്', name: 'Uroob', by: 'RIT', files: [['RIT-Uroob']] },
+  { id: 'panmana', ml: 'പന്മന', name: 'Panmana', by: 'RIT', files: [['RIT-Panmana-Regular']] },
+  { id: 'ezhuthu', ml: 'എഴുത്ത്', name: 'Ezhuthu', by: 'RIT', files: [['RIT-Ezhuthu-Regular']] },
+  { id: 'karuna', ml: 'കരുണ', name: 'Karuna', by: 'RIT', files: [['RIT-Karuna-Bold']] },
+  { id: 'chingam', ml: 'ചിങ്ങം', name: 'Chingam', by: 'RIT', files: [['RITChingam']] },
+  { id: 'kutty', ml: 'കുട്ടി', name: 'Kutty', by: 'RIT', files: [['RIT-Kutty-Bold']] },
+  { id: 'thaara', ml: 'താര', name: 'Thaara', by: 'RIT', files: [['RIT-Thaara']] },
+  { id: 'ala', ml: 'അല', name: 'Ala', by: 'RIT', files: [['RIT-Ala']] },
+  { id: 'indira', ml: 'ഇന്ദിര', name: 'Indira', by: 'RIT', files: [['RIT-Indira-Bold']] },
+  { id: 'keram', ml: 'കേരം', name: 'Keram', by: 'RIT', files: [['RIT-Keram-Bold']] },
+  { id: 'lasya', ml: 'ലാസ്യ', name: 'Lasya', by: 'RIT', files: [['RIT-Lasya']] },
+  { id: 'lekha', ml: 'ലേഖ', name: 'Lekha', by: 'RIT', files: [['RIT-Lekha']] }
+];
+const ML_RANGE = 'U+0D00-0D7F,U+200C-200D,U+25CC';
+(function defineFonts() {
+  let css = '';
+  EN_FONTS.filter(f => !f.system).forEach(f => f.w.forEach(w => {
+    css += `@font-face{font-family:'EN-${f.id}';font-weight:${w};font-display:swap;src:url(fonts/en/${f.file}-latin-${w}-normal.woff2) format('woff2')${f.size ? ';size-adjust:' + Math.round(f.size * 100) + '%' : ''}}\n`;
+  }));
+  ML_FONTS.forEach(f => f.files.forEach(([file, w], i) => {
+    const range = f.files.length === 1 ? '100 900' : (i === 0 ? '100 599' : '600 900');
+    css += `@font-face{font-family:'ML-${f.id}';font-weight:${range};font-display:swap;src:url(fonts/ml/${file}.woff2) format('woff2');unicode-range:${ML_RANGE}}\n`;
+  }));
+  const st = document.createElement('style'); st.textContent = css; document.head.prepend(st);
+})();
+const enFamily = id => id === 'phone' ? 'system-ui' : `'EN-${id}'`;
+function applyFonts() {
+  const en = EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0];
+  const ml = ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0];
+  document.documentElement.style.setProperty('--font', `${enFamily(en.id)}, 'ML-${ml.id}', system-ui, sans-serif`);
+}
+function enFontSheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'English font'));
+    sh.appendChild(el('div', 'sub', 'Malayalam names keep their own font.'));
+    const box = el('div', 'opts'); sh.appendChild(box);
+    EN_FONTS.forEach(f => {
+      const r = el('div', 'fontrow' + (opts.enFont === f.id ? ' on' : ''));
+      const n = el('span', 'fn', f.system ? 'Phone font' : f.name); n.style.fontFamily = enFamily(f.id) + ', system-ui'; n.style.fontWeight = '300';
+      r.append(n, el('span', 'fk', f.kind));
+      r.addEventListener('click', () => { opts.enFont = f.id; saveAll(); applyFonts(); [...box.children].forEach(x => x.classList.toggle('on', x === r)); A.tick(); });
+      box.appendChild(r);
+    });
+  });
+}
+function mlFontSheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Malayalam font'));
+    sh.appendChild(el('div', 'sub', 'Free fonts from SMC and the Rachana Institute of Typography.'));
+    const box = el('div', 'opts'); sh.appendChild(box);
+    let grp = null;
+    ML_FONTS.forEach(f => {
+      if (f.by !== grp) { grp = f.by; box.appendChild(el('div', 'fgroup', grp === 'SMC' ? 'Swathanthra Malayalam Computing' : 'Rachana Institute of Typography')); }
+      const r = el('div', 'fontrow' + (opts.mlFont === f.id ? ' on' : ''));
+      const n = el('span', 'fn', f.ml); n.style.fontFamily = `'ML-${f.id}'`;
+      r.append(n, el('span', 'fk', f.name));
+      r.addEventListener('click', () => { opts.mlFont = f.id; saveAll(); applyFonts(); box.querySelectorAll('.fontrow').forEach(x => x.classList.toggle('on', x === r)); A.tick(); });
+      box.appendChild(r);
+    });
+  });
+}
+
+/* ---------- colour themes (same palettes as Radio Velvet) ---------- */
+const THEMES = [
+  // id, name, Malayalam, meaning, group, bg, ink, soft, accent
+  ['stilla', 'Stilla', 'നിശ്ചലം', 'Quiet', 'Quiet', '#F2F0EB', '#24272B', '#9A9C9C', '#5F7D72'],
+  ['velvet', 'Velvet', 'വെൽവെറ്റ്', 'Velvet', 'Elegant', '#F0EDE6', '#2A1424', '#6A6266', '#6B2D5C'],
+  ['nilavu', 'Nilavu', 'നിലാവ്', 'Moonlight', 'Elegant', '#EEF0F4', '#14203A', '#5E6577', '#2B4C8C'],
+  ['kaavu', 'Kaavu', 'കാവ്', 'Sacred grove', 'Elegant', '#EEF2EC', '#12321F', '#5B6A60', '#1F6B45'],
+  ['mashi', 'Mashi', 'മഷി', 'Ink', 'Elegant', '#F5F3EE', '#111111', '#5F5F5F', '#111111'],
+  ['kasavu', 'Kasavu', 'കസവ്', 'Golden border', 'Elegant', '#FBF7EC', '#3A2E1A', '#6E6452', '#9A6B16'],
+  ['manju', 'Manju', 'മഞ്ഞ്', 'Mist', 'Subtle', '#F1F3F4', '#2E3A40', '#6B767B', '#5D7480'],
+  ['chandanam', 'Chandanam', 'ചന്ദനം', 'Sandalwood', 'Subtle', '#F6F0E7', '#3E3226', '#7A6D5E', '#9C7A57'],
+  ['aambal', 'Aambal', 'ആമ്പൽ', 'Water lily', 'Subtle', '#F7F1F3', '#3D2A33', '#7A6A71', '#A0687F'],
+  ['kaayal', 'Kaayal', 'കായൽ', 'Backwaters', 'Subtle', '#EFF4F2', '#22372F', '#66776F', '#4F7F6E'],
+  ['mazha', 'Mazha', 'മഴ', 'Rain', 'Subtle', '#F0F1F3', '#262B33', '#6B707A', '#5A6372'],
+  ['ila', 'Ila', 'ഇല', 'Leaf', 'Vibrant', '#F2F8EE', '#123B1C', '#4E6B55', '#1E9E45'],
+  ['sandhya', 'Sandhya', 'സന്ധ്യ', 'Dusk', 'Vibrant', '#FFF3EF', '#3B1220', '#7A5560', '#E8454F'],
+  ['kadal', 'Kadal', 'കടൽ', 'Sea', 'Vibrant', '#EEF9F9', '#0B3440', '#4E6E75', '#0FA3A8'],
+  ['maambazham', 'Maambazham', 'മാമ്പഴം', 'Ripe mango', 'Vibrant', '#FFF8E6', '#3D2400', '#7A6440', '#F08A00'],
+  ['peeli', 'Peeli', 'പീലി', 'Peacock feather', 'Vibrant', '#EEF5F8', '#0D2340', '#566577', '#0E7C86']
+].map(([id, name, ml, en, group, bg, ink, soft, accent]) => ({ id, name, ml, en, group, bg, ink, soft, accent }));
+
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const lum = c => { const f = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); const [r, g, b] = c.map(f); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const BLACK = [0, 0, 0], WHITE = [1, 1, 1];
+
+function palette(t, dark) {
+  const bg = rgb(t.bg), ink = rgb(t.ink), soft = rgb(t.soft), acc = rgb(t.accent);
+  if (!dark) return { bg: t.bg, surface: hex(mix(bg, WHITE, 0.6)), ink: t.ink, ink2: hex(mix(ink, bg, 0.25)), muted: t.soft, line: hex(mix(bg, ink, 0.1)), accent: t.accent };
+  const dbg = mix(ink, BLACK, 0.55);                              // the theme's ink, deepened, becomes the night background
+  let dacc = mix(acc, WHITE, 0.3); if (contrast(dacc, dbg) < 4) dacc = mix(acc, WHITE, 0.55);
+  return { bg: hex(dbg), surface: hex(mix(dbg, bg, 0.07)), ink: hex(mix(bg, WHITE, 0.3)), ink2: hex(mix(bg, dbg, 0.25)), muted: hex(mix(soft, bg, 0.25)), line: hex(mix(dbg, bg, 0.12)), accent: hex(dacc) };
+}
+function isNight() { return opts.mode === 'dark' || (opts.mode === 'auto' && (A.isDark() === true || A.isDark() === 'true' || (!window.Android && matchMedia('(prefers-color-scheme: dark)').matches))); }
 function applyTheme() {
-  const dark = opts.theme === 'dark' || (opts.theme === 'auto' && (A.isDark() === true || A.isDark() === 'true' || (!window.Android && matchMedia('(prefers-color-scheme: dark)').matches)));
+  const t = THEMES.find(x => x.id === opts.palette) || THEMES[0], dark = isNight(), p = palette(t, dark), R = document.documentElement.style;
+  Object.entries(p).forEach(([k, v]) => R.setProperty('--' + k, v));
   document.documentElement.classList.toggle('dark', dark);
-  A.setTheme(dark ? 'dark' : 'light');
+  R.setProperty('--fs', opts.textScale); R.setProperty('--pad', { compact: 0.7, comfortable: 1, spacious: 1.45 }[opts.density] || 1);
+  applyWall(p);
+  if (A.setColors) A.setColors(JSON.stringify({ bg: p.bg, ink: p.ink, muted: p.muted, surface: p.surface, dark }));
+  else A.setTheme(dark ? 'dark' : 'light');
+}
+
+/* ---------- background image ---------- */
+// opts.wall = { url, ink, dim, sug } — dim -1..1 (negative lightens, positive darkens); sug = suggested ink
+function applyWall(p) {
+  const w = opts.wall, R = document.documentElement.style;
+  document.body.classList.toggle('has-wall', !!(w && w.url));
+  if (!w || !w.url) { $('wall').style.backgroundImage = ''; R.removeProperty('--wall-tint'); return; }
+  $('wall').style.backgroundImage = `url("${w.url}")`;
+  const d = w.dim || 0;
+  R.setProperty('--wall-tint', d >= 0 ? `rgba(0,0,0,${(d * 0.6).toFixed(2)})` : `rgba(255,255,255,${(-d * 0.6).toFixed(2)})`);
+  const ink = rgb(w.ink || '#ffffff'), light = lum(ink) > 0.5;
+  R.setProperty('--wink', w.ink || '#ffffff');
+  R.setProperty('--wmuted', hex(mix(ink, light ? BLACK : WHITE, 0.25)));
+  R.setProperty('--wshadow', light ? '0 1px 12px rgba(0,0,0,.28)' : '0 1px 12px rgba(255,255,255,.35)');
+  R.setProperty('--glass', light ? 'rgba(20,20,20,.28)' : 'rgba(255,255,255,.55)');
+  R.setProperty('--veil', p.bg + 'E6');
+}
+// Suggest a text colour for the picture. stats come from Java: luminance and average colour of the clock area and the app list area.
+function suggestInk(st) {
+  const areas = [rgb(st.top), rgb(st.bottom)];
+  const d = (opts.wall && opts.wall.dim) || 0;
+  const seen = areas.map(c => d >= 0 ? mix(c, BLACK, d * 0.6) : mix(c, WHITE, -d * 0.6));
+  const t = THEMES.find(x => x.id === opts.palette) || THEMES[0];
+  const avg = mix(seen[0], seen[1], 0.5);
+  // candidates: ivory, charcoal, the theme's own colours, and a soft tint of the picture's own hue pushed far from its brightness
+  const tintLight = mix(avg, WHITE, 0.85), tintDark = mix(avg, BLACK, 0.8);
+  const cands = [['#F7F3EA', 'Ivory'], ['#1C1D1F', 'Charcoal'], [t.ink, t.name + ' ink'], [hex(mix(rgb(t.bg), WHITE, 0.3)), t.name + ' paper'], [hex(tintLight), 'Picture tint, light'], [hex(tintDark), 'Picture tint, dark']];
+  const scored = cands.map(([h, n]) => ({ h, n, c: Math.min(...seen.map(s => contrast(rgb(h), s))) })).sort((a, b) => b.c - a.c);
+  // prefer a tinted colour if it is nearly as legible as the best — it feels more of a piece with the picture
+  const tinted = scored.find(x => x.n.startsWith('Picture') && x.c >= 4.5);
+  const best = tinted && tinted.c > scored[0].c * 0.8 ? tinted : scored[0];
+  return { best, all: scored, needsDim: best.c < 4.5 };
+}
+window.onImagePicked = stats => {
+  if (!stats || !stats.url) return;
+  opts.wall = { url: stats.url, dim: 0, stats };
+  let s = suggestInk(stats);
+  if (s.needsDim) { opts.wall.dim = lum(mix(rgb(stats.top), rgb(stats.bottom), 0.5)) > 0.4 ? -0.35 : 0.35; s = suggestInk(stats); }
+  opts.wall.ink = s.best.h; opts.wall.sug = s.best.h;
+  saveAll(); applyTheme(); wallSheet();
+};
+
+/* ---------- appearance sheets ---------- */
+function themeSheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Theme'));
+    sh.appendChild(el('div', 'sub', 'The colour themes from Radio Velvet, each with a day and night look.'));
+    const seg = el('div', 'seg');
+    [['auto', 'Auto'], ['light', 'Day'], ['dark', 'Night']].forEach(([m, l]) => { const b = el('button', opts.mode === m ? 'on' : '', l); b.onclick = () => { opts.mode = m; saveAll(); applyTheme(); [...seg.children].forEach(x => x.classList.toggle('on', x === b)); draw(); }; seg.appendChild(b); });
+    sh.appendChild(seg);
+    const holder = el('div'); sh.appendChild(holder);
+    function draw() {
+      holder.innerHTML = ''; let g = null, grid = null;
+      THEMES.forEach(t => {
+        if (t.group !== g) { g = t.group; holder.appendChild(el('div', 'fgroup', g)); grid = el('div', 'swatches'); holder.appendChild(grid); }
+        const p = palette(t, isNight());
+        const c = el('div', 'sw' + (opts.palette === t.id ? ' on' : '')); c.style.background = p.bg; c.style.color = p.ink;
+        const dots = el('div', 'dots'); [p.ink, p.accent, p.muted].forEach(x => { const i = el('i'); i.style.background = x; dots.appendChild(i); });
+        c.append(dots, el('span', 'ml', t.ml), el('span', 'en', t.name + (t.en !== t.name ? ' · ' + t.en : '')));
+        c.onclick = () => { opts.palette = t.id; saveAll(); applyTheme(); A.tick(); holder.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === c)); };
+        grid.appendChild(c);
+      });
+    }
+    draw();
+  });
+}
+function wallSheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Background'));
+    const w = opts.wall;
+    if (!w || !w.url) {
+      sh.appendChild(el('div', 'sub', 'Choose a photo. Stilla looks at it and picks a text colour that stays readable.'));
+      const b = el('div', 'btn-row'); const pick = el('button', 'btn pri', 'Choose a photo'); pick.onclick = () => { closeSheet(); A.pickImage(); }; b.appendChild(pick); sh.appendChild(b);
+      return;
+    }
+    const prev = el('div', 'wall-prev'); prev.style.backgroundImage = `url("${w.url}")`;
+    const tint = el('div', 'tint'), tt = el('div', 't', $('time').textContent), ff = el('div', 'f');
+    ff.innerHTML = favs.slice(0, 3).map(p => appBy(p)).filter(Boolean).map(a => nameOf(a).replace(/</g, '&lt;')).join('<br>');
+    prev.append(tint, tt, ff); sh.appendChild(prev);
+    const paint = () => { const d = w.dim || 0; tint.style.background = d >= 0 ? `rgba(0,0,0,${d * 0.6})` : `rgba(255,255,255,${-d * 0.6})`; tt.style.color = ff.style.color = w.ink; };
+    paint();
+    const s = w.stats ? suggestInk(w.stats) : null;
+    const note = el('div', 'note'); sh.appendChild(note);
+    const inks = el('div', 'inks'); sh.appendChild(inks);
+    const drawInks = () => {
+      inks.innerHTML = '';
+      const list = s ? suggestInk(w.stats).all : [{ h: '#F7F3EA', n: 'Ivory' }, { h: '#1C1D1F', n: 'Charcoal' }];
+      list.forEach(x => { const d = el('button', 'ink' + (w.ink === x.h ? ' on' : '') + (w.sug === x.h ? ' sug' : '')); d.style.background = x.h; d.title = x.n; d.onclick = () => { w.ink = x.h; saveAll(); applyTheme(); paint(); drawInks(); }; inks.appendChild(d); });
+      if (s) { const cur = suggestInk(w.stats).all.find(x => x.h === w.ink); note.textContent = (w.ink === w.sug ? 'Suggested: ' : 'Text colour: ') + (cur ? cur.n + ' · contrast ' + cur.c.toFixed(1) + ':1' + (cur.c >= 4.5 ? ' (easy to read)' : cur.c >= 3 ? ' (fine for large text)' : ' (hard to read)') : ''); }
+    };
+    drawInks();
+    sh.appendChild(el('div', 'rgroup', 'Darken or lighten the photo'));
+    const r = el('input'); r.type = 'range'; r.min = -100; r.max = 100; r.value = Math.round((w.dim || 0) * 100);
+    r.oninput = () => { w.dim = r.value / 100; paint(); drawInks(); };
+    r.onchange = () => { saveAll(); applyTheme(); };
+    sh.appendChild(r);
+    const b = el('div', 'btn-row');
+    const sug = el('button', 'btn', 'Use suggestion'); sug.onclick = () => { const x = suggestInk(w.stats); w.ink = w.sug = x.best.h; saveAll(); applyTheme(); paint(); drawInks(); A.tick(); };
+    const other = el('button', 'btn', 'Change photo'); other.onclick = () => { closeSheet(); A.pickImage(); };
+    const rm = el('button', 'btn', 'Remove'); rm.onclick = () => { opts.wall = null; A.removeImage(); saveAll(); applyTheme(); closeSheet(); };
+    b.append(sug, other, rm); sh.appendChild(b);
+  });
+}
+function sizeSheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Text & spacing'));
+    sh.appendChild(el('div', 'rgroup', 'Text size'));
+    const s1 = el('div', 'seg');
+    [[0.88, 'Small'], [1, 'Default'], [1.14, 'Large'], [1.3, 'Extra large']].forEach(([v, l]) => { const b = el('button', opts.textScale === v ? 'on' : '', l); b.onclick = () => { opts.textScale = v; saveAll(); applyTheme(); [...s1.children].forEach(x => x.classList.toggle('on', x === b)); A.tick(); }; s1.appendChild(b); });
+    sh.appendChild(s1);
+    sh.appendChild(el('div', 'rgroup', 'Spacing'));
+    const s2 = el('div', 'seg');
+    [['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']].forEach(([v, l]) => { const b = el('button', opts.density === v ? 'on' : '', l); b.onclick = () => { opts.density = v; saveAll(); applyTheme(); [...s2.children].forEach(x => x.classList.toggle('on', x === b)); A.tick(); }; s2.appendChild(b); });
+    sh.appendChild(s2);
+    sh.appendChild(el('div', 'note', 'Changes the clock, your home list and the app list. You can see them behind this sheet as you tap.'));
+  });
 }
 
 /* ---------- clock ---------- */
@@ -328,8 +576,13 @@ function settingsSheet() {
     sh.appendChild(el('h3', '', 'Stilla'));
     sh.appendChild(el('div', 'sub', 'Swipe up for all apps · right for widgets · down for notifications'));
     const o = el('div', 'opts'); sh.appendChild(o);
-    const themes = ['auto', 'light', 'dark'];
-    opt(o, 'Theme', opts.theme, () => { opts.theme = themes[(themes.indexOf(opts.theme) + 1) % 3]; saveAll(); applyTheme(); closeSheet(); settingsSheet(); });
+    const later = fn => () => { closeSheet(); setTimeout(fn, 300); };
+    const th = THEMES.find(x => x.id === opts.palette) || THEMES[0];
+    opt(o, 'Theme', th.ml + ' · ' + { auto: 'auto', light: 'day', dark: 'night' }[opts.mode], later(themeSheet));
+    opt(o, 'Background', opts.wall && opts.wall.url ? 'photo' : 'none', later(wallSheet));
+    opt(o, 'Text & spacing', { 0.88: 'small', 1: 'default', 1.14: 'large', 1.3: 'extra large' }[opts.textScale] + ' · ' + opts.density, later(sizeSheet));
+    opt(o, 'English font', (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, () => { closeSheet(); setTimeout(enFontSheet, 300); });
+    opt(o, 'Malayalam font', (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]).ml, () => { closeSheet(); setTimeout(mlFontSheet, 300); });
     opt(o, 'App icons', opts.icons ? 'on' : 'off', () => { opts.icons = !opts.icons; closeSheet(); refresh(); settingsSheet(); });
     opt(o, '24-hour clock', opts.h24 ? 'on' : 'off', () => { opts.h24 = !opts.h24; saveAll(); tick(); closeSheet(); settingsSheet(); });
     opt(o, 'Weather under the date', opts.weather ? 'on' : 'off', () => { opts.weather = !opts.weather; saveAll(); weather(true); closeSheet(); settingsSheet(); });
@@ -351,7 +604,7 @@ function backupSheet() {
     const t = el('textarea', 'backup'); t.value = JSON.stringify({ names, favs, hidden, opts }); sh.appendChild(t);
     const b = el('div', 'btn-row'); const c = el('button', 'btn', 'Copy'); const r = el('button', 'btn pri', 'Restore');
     c.onclick = () => { A.copy(t.value); A.toast('Copied'); };
-    r.onclick = () => { const d = J(t.value, null); if (!d || !d.names) return A.toast('That is not a Stilla backup'); names = d.names; favs = d.favs || favs; hidden = d.hidden || []; opts = Object.assign(opts, d.opts || {}); closeSheet(); applyTheme(); refresh(); };
+    r.onclick = () => { const d = J(t.value, null); if (!d || !d.names) return A.toast('That is not a Stilla backup'); names = d.names; favs = d.favs || favs; hidden = d.hidden || []; opts = Object.assign(opts, d.opts || {}); closeSheet(); applyFonts(); applyTheme(); refresh(); };
     b.append(c, r); sh.appendChild(b);
   });
 }
@@ -363,11 +616,11 @@ window.onBack = () => {
   if (document.body.classList.contains('drawer')) return closeDrawer();
 };
 window.onHome = () => { closeSheet(); closeSearch(); closeDrawer(); };
-window.onResume = () => { loadApps(); applyTheme(); tick(); renderFavs(); weather(false); };
+window.onResume = () => { loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); };
 window.onContactsGranted = () => { if (document.body.classList.contains('searching')) runSearch(); A.toast('Contacts now appear in search'); };
 window.onThemeChanged = () => applyTheme();
 
-loadApps(); applyTheme(); tick(); renderFavs(); weather(false);
+loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false);
 
 /* keep the page pinned: focusing inputs must never scroll the whole screen */
 const pin = () => { if (document.body.scrollTop || document.documentElement.scrollTop || window.scrollY) { document.body.scrollTop = 0; document.documentElement.scrollTop = 0; window.scrollTo(0, 0); } };

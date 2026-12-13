@@ -66,7 +66,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
 
-    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4;
+    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4, REQ_IMAGE = 5;
     private static final int HOST_ID = 0x5714;
 
     private FrameLayout root;
@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     private TextView editBtn;
     private boolean panelOpen = false, editMode = false;
     private boolean dark = false;
+    private int cBg = 0xFFF2F0EB, cInk = 0xFF24272B, cMuted = 0xFF9A9C9C, cSurface = 0xFFFBFAF7;
     private AppWidgetHost host;
     private AppWidgetManager awm;
     private SharedPreferences prefs;
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("stilla", MODE_PRIVATE);
         dark = "dark".equals(prefs.getString("theme", isSystemDark() ? "dark" : "light"));
+        loadColors(prefs.getString("colors", ""));
         awm = AppWidgetManager.getInstance(this);
         host = new AppWidgetHost(getApplicationContext(), HOST_ID);
 
@@ -196,10 +198,23 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ colours
 
-    private int bg() { return dark ? 0xFF141619 : 0xFFF2F0EB; }
-    private int ink() { return dark ? 0xFFECE9E3 : 0xFF24272B; }
-    private int muted() { return dark ? 0xFF6F747B : 0xFF9A9C9C; }
-    private int surface() { return dark ? 0xFF1C1F23 : 0xFFFBFAF7; }
+    private int bg() { return cBg; }
+    private int ink() { return cInk; }
+    private int muted() { return cMuted; }
+    private int surface() { return cSurface; }
+
+    private void loadColors(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            cBg = Color.parseColor(o.getString("bg"));
+            cInk = Color.parseColor(o.getString("ink"));
+            cMuted = Color.parseColor(o.getString("muted"));
+            cSurface = Color.parseColor(o.getString("surface"));
+            dark = o.optBoolean("dark", dark);
+        } catch (Exception e) {
+            if (dark) { cBg = 0xFF141619; cInk = 0xFFECE9E3; cMuted = 0xFF6F747B; cSurface = 0xFF1C1F23; }
+        }
+    }
 
     private void applyColors() {
         getWindow().getDecorView().setBackgroundColor(bg());
@@ -435,6 +450,11 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_BIND) {
             if (resultCode == RESULT_OK && pendingInfo != null) configureOrAdd(pendingId, pendingInfo);
             else if (pendingId != -1) host.deleteAppWidgetId(pendingId);
+        } else if (requestCode == REQ_IMAGE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                final Uri uri = data.getData();
+                new Thread(() -> saveWallpaper(uri)).start();
+            }
         } else if (requestCode == REQ_CONFIG) {
             if (resultCode == RESULT_OK) widgetAdded(pendingId);
             else if (pendingId != -1) host.deleteAppWidgetId(pendingId);
@@ -458,7 +478,7 @@ public class MainActivity extends Activity {
         bar.setTag("bar");
         bar.setGravity(Gravity.CENTER);
         bar.setVisibility(editMode ? View.VISIBLE : View.GONE);
-        bar.setBackgroundColor(dark ? 0xE6141619 : 0xE6F2F0EB);
+        bar.setBackgroundColor((cBg & 0x00FFFFFF) | 0xE6000000);
         Typeface reg = Typeface.create("sans-serif", Typeface.NORMAL);
         String[] acts = {"Smaller", "Larger", "Remove"};
         for (String a : acts) {
@@ -503,6 +523,55 @@ public class MainActivity extends Activity {
         b.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp);
         b.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp);
         try { awm.updateAppWidgetOptions(id, b); } catch (Exception ignored) { }
+    }
+
+    // ------------------------------------------------------------ background photo
+
+    private java.io.File wallFile() { return new java.io.File(getFilesDir(), "wall.jpg"); }
+
+    /** Copies the chosen photo (scaled to the screen), then measures how bright the clock area and app-list area are. */
+    private void saveWallpaper(Uri uri) {
+        try {
+            final int maxW = Math.min(1440, getResources().getDisplayMetrics().widthPixels);
+            android.graphics.ImageDecoder.Source src = android.graphics.ImageDecoder.createSource(getContentResolver(), uri);
+            Bitmap bmp = android.graphics.ImageDecoder.decodeBitmap(src, (decoder, info, s2) -> {
+                int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                if (w > maxW) decoder.setTargetSize(maxW, Math.round(h * (maxW / (float) w)));
+                decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+            });
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(wallFile())) {
+                bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            }
+            // Crop to the screen's shape (as "cover" does), then sample a small grid.
+            float screenRatio = root.getHeight() / (float) Math.max(1, root.getWidth());
+            int bw = bmp.getWidth(), bh = bmp.getHeight();
+            int cw = bw, ch = Math.round(bw * screenRatio);
+            if (ch > bh) { ch = bh; cw = Math.round(bh / screenRatio); }
+            Bitmap crop = Bitmap.createBitmap(bmp, (bw - cw) / 2, (bh - ch) / 2, cw, ch);
+            Bitmap small = Bitmap.createScaledBitmap(crop, 24, 48, true);
+            JSONObject o = new JSONObject();
+            o.put("url", "file://" + wallFile().getAbsolutePath() + "?v=" + System.currentTimeMillis());
+            o.put("top", avgHex(small, 0, 16));      // clock and date
+            o.put("bottom", avgHex(small, 24, 46));  // favourite apps
+            o.put("all", avgHex(small, 0, 48));
+            bmp.recycle();
+            final String json = o.toString();
+            js("window.onImagePicked && window.onImagePicked(" + json + ")");
+        } catch (Exception e) {
+            runOnUiThread(() -> Toast.makeText(this, "Couldn't use that photo", Toast.LENGTH_SHORT).show());
+        }
+    }
+
+    private String avgHex(Bitmap b, int y0, int y1) {
+        long r = 0, g = 0, bl = 0; int n = 0;
+        for (int y = y0; y < Math.min(y1, b.getHeight()); y++) {
+            for (int x = 0; x < b.getWidth(); x++) {
+                int c = b.getPixel(x, y);
+                r += Color.red(c); g += Color.green(c); bl += Color.blue(c); n++;
+            }
+        }
+        if (n == 0) return "#808080";
+        return String.format(java.util.Locale.US, "#%02X%02X%02X", r / n, g / n, bl / n);
     }
 
     // ------------------------------------------------------------ permissions
@@ -634,6 +703,37 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void haptic() {
             runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS));
+        }
+
+        @JavascriptInterface
+        public void setColors(String json) {
+            runOnUiThread(() -> {
+                prefs.edit().putString("colors", json).apply();
+                loadColors(json);
+                prefs.edit().putString("theme", dark ? "dark" : "light").apply();
+                applyColors();
+            });
+        }
+
+        @JavascriptInterface
+        public void pickImage() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(i, REQ_IMAGE);
+                } catch (ActivityNotFoundException e) {
+                    Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+                    g.setType("image/*");
+                    startActivityForResult(g, REQ_IMAGE);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void removeImage() {
+            //noinspection ResultOfMethodCallIgnored
+            wallFile().delete();
         }
 
         @JavascriptInterface
