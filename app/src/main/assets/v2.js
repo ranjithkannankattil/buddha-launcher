@@ -627,3 +627,49 @@ renderScreenTime = function () {
 };
 stText = 'x'; renderScreenTime();
 try { const c = store.get('wx', null); if (c && c.text) renderWx(c.text); } catch (e) {}
+
+/* ---------- v6: polished details — date chips, day/night clocks, holiday countdown, rolling time ---------- */
+const _renderDateLines = renderDateLines;
+renderDateLines = function () {
+  const before = dateKey; _renderDateLines();
+  if (dateKey === before && $('dayNum').dataset.done) return;
+  const dn = $('dayNum'), parts = dn.textContent ? dn.textContent.split(' · ') : [];
+  dn.innerHTML = ''; parts.forEach(p => dn.append(el('span', 'chip0', p))); dn.dataset.done = '1';
+  const up = (opts.countries || []).length ? upcomingHolidays() : [], today = new Date(ymdLocal(new Date()) + 'T00:00');
+  [...$('hol').children].forEach((row, i) => {
+    const h = up[i]; if (!h) return;
+    const days = Math.round((new Date(h.date + 'T00:00') - today) / 864e5);
+    const when = row.querySelector('.hw'), name = row.querySelector('.hn');
+    const meta = el('span', 'hmeta', (when ? when.textContent : '') + (days > 1 ? ' · in ' + days + ' days' : ''));
+    if (when) when.remove();
+    const txt = el('span', 'htx'); if (name) { row.insertBefore(txt, name); txt.append(name, meta); }
+    if (i === 0) row.classList.add('first');
+  });
+};
+const _renderClocks = renderClocks;
+renderClocks = function () {
+  const before = clocksText; _renderClocks();
+  if (clocksText === before && $('clocks').dataset.done === clocksText) return;
+  const now = new Date(), myDay = now.getDate();
+  const list = (opts.clocks || []).map(c => c.split('|'));
+  [...$('clocks').children].forEach(cell => {
+    const name = cell.querySelector('.ckn').textContent, c = list.find(x => x[1] === name); if (!c) return;
+    try {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: c[0], hour: 'numeric', day: 'numeric', hourCycle: 'h23' }).formatToParts(now).map(x => [x.type, x.value]));
+      const h = +p.hour, night = h < 6 || h >= 19;
+      cell.classList.toggle('night', night);
+      const dot = el('i', 'dn'); cell.querySelector('.ckn').prepend(dot);
+      const dd = +p.day - myDay; if (dd) cell.querySelector('.ckt').append(el('sup', 'dd', (dd > 0 || dd < -20 ? '+1' : '−1')));
+    } catch (e) {}
+  });
+  $('clocks').dataset.done = clocksText;
+};
+(function rollTime() {
+  const t = $('time'); let last = t.textContent;
+  new MutationObserver(() => {
+    if (t.textContent === last) return; last = t.textContent;
+    if (document.visibilityState !== 'visible' || !document.body.classList.contains('cards')) return;
+    t.classList.remove('roll'); void t.offsetWidth; t.classList.add('roll');
+  }).observe(t, { childList: true, characterData: true, subtree: true });
+})();
+dateKey = ''; renderDateLines(); clocksText = ''; renderClocks();

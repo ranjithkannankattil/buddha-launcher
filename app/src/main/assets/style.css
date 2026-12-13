@@ -561,3 +561,28 @@ body.cards.has-wall .ring .rb{stroke:color-mix(in srgb,var(--wink) 25%,transpare
 body.cards.has-wall .hol,body.cards.has-wall .media.on{background:var(--glass)}
 body.cards.has-wall .hol .holrow .hw,body.cards.has-wall .media .mta,body.cards.has-wall .media .mt span:last-child{color:var(--wink);opacity:.75}
 body.cards.has-wall .media.on button:last-child,body.cards.has-wall .media.on button:nth-last-child(2){background:color-mix(in srgb,var(--wink) 18%,transparent)}
+/* v6 polish */
+.cards .date2{flex-direction:column;align-items:flex-start;gap:10px;margin-top:6px}
+.cards .daynum{display:flex;gap:6px}
+.chip0{font-size:calc(11.5px * var(--fs));padding:4px 10px;border-radius:12px;background:color-mix(in srgb,var(--bg) 60%,transparent);color:var(--ink2);letter-spacing:.1px}
+body.has-wall .chip0{background:color-mix(in srgb,var(--wink) 16%,transparent);color:var(--wink)}
+.ck .dn{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:#E8B04A;box-shadow:0 0 0 3px color-mix(in srgb,#E8B04A 22%,transparent)}
+.ck.night .dn{background:transparent;box-shadow:inset 2.5px -1.5px 0 0 color-mix(in srgb,var(--ink2) 80%,transparent)}
+body.has-wall .ck.night .dn{box-shadow:inset 2.5px -1.5px 0 0 var(--wink)}
+.ck.night .ckt{opacity:.72}
+.ckt .dd{font-size:.5em;margin-left:2px;color:var(--label);vertical-align:.9em}
+.cards .hol{gap:10px;padding:14px 16px}
+.cards .hol .holrow{align-items:center;gap:10px}
+.htx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.htx .hn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(13.5px * var(--fs))}
+.holrow.first .hn{font-size:calc(15px * var(--fs));font-weight:500}
+.hmeta{font-size:calc(11px * var(--fs));color:var(--onAcc);opacity:.85}
+body.has-wall .hmeta{color:var(--wink);opacity:.75}
+.cards .st{flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:14px 16px;min-width:108px}
+@keyframes rollIn{0%{opacity:.2;transform:translateY(.18em);filter:blur(4px)}100%{opacity:1;transform:none;filter:none}}
+.time.roll{animation:rollIn .7s var(--spring)}
+@keyframes ringIn{from{stroke-dasharray:0 200}}
+body.boot .ring .rf{animation:ringIn 1.4s var(--spring) .25s both}
+@media (prefers-reduced-motion:reduce){.time.roll,body.boot .ring .rf{animation:none}}
+.cards .glance:has(.hol:empty) .st{flex-direction:row;align-items:center;gap:12px}
+body.has-wall .date2 .sep{color:var(--wink);opacity:.6}
