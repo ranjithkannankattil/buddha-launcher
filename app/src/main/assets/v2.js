@@ -45,7 +45,7 @@ const IC = {
   play: '<path d="M8 5l11 7-11 7z"/>'
 };
 const ico = (k, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic ' + (cls || '')); s.innerHTML = IC[k] || ''; return s; };
-const LEAF = '<svg viewBox="0 0 108 108" class="leaf"><path d="M54 37C47 31 35 33 35 46c0 12 11 20 17 30l2 8 2-8c6-10 17-18 17-30 0-13-12-15-19-9z"/><path d="M54 30v48"/></svg>';
+const LEAF = '<svg viewBox="0 0 100 100" class="leaf"><circle cx="50" cy="30" r="10"/><circle cx="50" cy="18.5" r="3.6"/><path d="M50 42 C40 42 35 47 33 56 C32 62 30 66 27 70 L73 70 C70 66 68 62 67 56 C65 47 60 42 50 42 Z"/><path d="M17 80 C23 71 39 67.5 50 70 C61 67.5 77 71 83 80 C70 85 30 85 17 80 Z"/></svg>';
 const logoEl = gear => { const d = el('span', 'logo' + (gear ? ' gear' : '')); d.innerHTML = LEAF + (gear ? '<svg viewBox="0 0 24 24" class="cog"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>' : ''); return d; };
 
 /* ---------- a stack of settings pages that slide in from the right ---------- */
@@ -128,7 +128,7 @@ function settingsSheet() {
 function buildSettings(body, titleEl) {
   titleEl.textContent = '';
   const hero = el('div', 'sp-hero'); hero.appendChild(logoEl(false));
-  const hn = el('div', 'sp-heron'); hn.append(el('div', 'sp-name', 'Buddha'), el('div', 'sp-mlname ml', 'വൈശാലി'));
+  const hn = el('div', 'sp-heron'); hn.append(el('div', 'sp-name', 'Buddha'));
   hero.appendChild(hn); body.appendChild(hero);
   const sf = el('label', 'sp-search'); sf.appendChild(ico('search')); const si = el('input'); si.placeholder = 'Find a setting — fonts, clock, Kerala…'; sf.appendChild(si); body.appendChild(sf);
   const th = THEMES.find(x => x.id === opts.palette) || THEMES[0];
@@ -173,7 +173,7 @@ function buildSettings(body, titleEl) {
   c = section(body, 'Your data');
   srow(c, { icon: 'save', title: 'Back up & restore', value: 'Names, home, folders and every setting' + (store.get('lastAuto', 0) ? ' · auto copy ' + new Date(store.get('lastAuto', 0)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''), onClick: () => pushPage(backupPage), keys: 'backup restore export import' });
 
-  body.appendChild(el('div', 'sp-foot', 'Buddha · വൈശാലി · fonts: Inter, Manjari and SMC / RIT Malayalam fonts (SIL Open Font Licence)'));
+  body.appendChild(el('div', 'sp-foot', 'Buddha · fonts: Inter, Manjari and the SMC and RIT Malayalam fonts (SIL Open Font Licence)'));
 
   si.oninput = () => {
     const q = si.value.trim().toLowerCase();

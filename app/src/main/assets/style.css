@@ -494,3 +494,4 @@ body.away-r #home{transform:translateX(22%);opacity:0;pointer-events:none}
 .glance{border-top:0;padding-top:4px;margin-top:20px}
 .sp-row > .ic.chev{width:20px;height:20px;flex:0 0 20px;padding:0;background:none;border-radius:0;color:var(--label)}
 .sp-row > .ic[data-k=ml]{padding:6px}
+.logo .leaf{fill:currentColor;stroke:none;transform:none}
