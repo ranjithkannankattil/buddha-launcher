@@ -713,3 +713,8 @@ body.fav2 .fav,.app-inner.two .row{align-items:flex-start}
 body.fav2 .fav > :is(img,.ph,.mi,.logo){align-self:flex-start;margin-top:calc(0.625em - 12px)}
 .app-inner.two .row > :is(img,.ph,.mi,.logo){align-self:flex-start;margin-top:calc(0.625em - 11px)}
 body.fav2 .fav > .dot:not([style*=absolute]){align-self:flex-start;margin-top:.2em}
+/* both items of a row are centred on the row's middle; icons centred on their (possibly wrapped) name */
+body.fav2 .favs,.app-inner.two .gcols{align-items:center}
+body.fav2 .fav,.app-inner.two .row{align-items:center}
+body.fav2 .fav > :is(img,.ph,.mi,.logo),.app-inner.two .row > :is(img,.ph,.mi,.logo){align-self:center;margin-top:0}
+body.fav2 .fav > .dot:not([style*=absolute]){align-self:center;margin-top:0}
