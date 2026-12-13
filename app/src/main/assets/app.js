@@ -25,7 +25,7 @@ let apps = [];                               // [{label, pkg}]
 let names = store.get('names', {});          // pkg -> custom name (any script)
 let favs = store.get('favs', null);          // [pkg]
 let hidden = store.get('hidden', []);        // [pkg]
-let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'it', 'gb'], holCount: 2, iconTint: 'accent' }, store.get('opts', {}));
+let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'kl', 'it', 'gb'], holCount: 2, iconTint: 'accent' }, store.get('opts', {}));
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
 const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); };
@@ -68,7 +68,16 @@ function press(node, onTap, onLong) {
   node.addEventListener('click', e => { e.stopPropagation(); if (fired) { fired = false; return; } onTap && onTap(); });
   node.addEventListener('contextmenu', e => e.preventDefault());
 }
-function open(a) { closeSearch(); A.launch(a.pkg); setTimeout(() => { closeDrawer(); }, 350); }
+// Launch, and tidy the drawer/search away the moment we come back — instantly, with no animation to flicker.
+let resetOnReturn = false;
+function open(a) { resetOnReturn = true; A.launch(a.pkg); setTimeout(() => { if (resetOnReturn && document.visibilityState === 'visible') settleHome(); }, 1200); }
+function settleHome() {
+  resetOnReturn = false;
+  document.body.classList.add('no-anim');
+  closeSheet(); closeSearch(); closeDrawer();
+  void document.body.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('no-anim')));
+}
 
 /* ---------- fonts ---------- */
 const EN_FONTS = [
@@ -197,8 +206,11 @@ function palette(t, dark) {
   return { bg: hex(dbg), surface: hex(mix(dbg, bg, 0.07)), ink: hex(mix(bg, WHITE, 0.3)), ink2: hex(mix(bg, dbg, 0.25)), muted: hex(mix(soft, bg, 0.25)), line: hex(mix(dbg, bg, 0.12)), accent: hex(dacc) };
 }
 function isNight() { return opts.mode === 'dark' || (opts.mode === 'auto' && (A.isDark() === true || A.isDark() === 'true' || (!window.Android && matchMedia('(prefers-color-scheme: dark)').matches))); }
+let themeKey = '';
 function applyTheme() {
   const t = THEMES.find(x => x.id === opts.palette) || THEMES[0], dark = isNight(), p = palette(t, dark), R = document.documentElement.style;
+  const tk = JSON.stringify([t.id, dark, opts.textScale, opts.density, opts.wall, opts.iconTint]);
+  if (tk === themeKey) return; themeKey = tk;
   Object.entries(p).forEach(([k, v]) => R.setProperty('--' + k, v));
   document.documentElement.classList.toggle('dark', dark);
   R.setProperty('--itint', opts.iconTint === 'ink' ? 'var(--ink)' : 'var(--accent)');
@@ -400,7 +412,7 @@ function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(),
 /* ---------- public holidays ---------- */
 // Google's public holiday calendars (fetched natively, no key). Countries Google doesn't cover fall back to Nager.Date.
 const COUNTRIES = [
-  ['in', 'India', 'indian'], ['it', 'Italy', 'italian'], ['gb', 'United Kingdom', 'uk'], ['us', 'United States', 'usa'], ['cn', 'China', 'china'],
+  ['in', 'India', 'indian'], ['kl', 'Kerala', null], ['it', 'Italy', 'italian'], ['gb', 'United Kingdom', 'uk'], ['us', 'United States', 'usa'], ['cn', 'China', 'china'],
   ['kr', 'South Korea', 'south_korea'], ['mz', 'Mozambique', null], ['ae', 'UAE', null], ['sa', 'Saudi Arabia', null], ['qa', 'Qatar', null],
   ['au', 'Australia', 'australian'], ['at', 'Austria', 'austrian'], ['br', 'Brazil', 'brazilian'], ['ca', 'Canada', 'canadian'], ['dk', 'Denmark', 'danish'],
   ['fi', 'Finland', 'finnish'], ['fr', 'France', 'french'], ['de', 'Germany', 'german'], ['gr', 'Greece', 'greek'], ['hk', 'Hong Kong', 'hong_kong'],
@@ -409,7 +421,7 @@ const COUNTRIES = [
   ['pt', 'Portugal', 'portuguese'], ['sg', 'Singapore', 'singapore'], ['za', 'South Africa', 'sa'], ['es', 'Spain', 'spain'], ['se', 'Sweden', 'swedish'],
   ['ch', 'Switzerland', null], ['tw', 'Taiwan', 'taiwan'], ['th', 'Thailand', 'thai'], ['vn', 'Vietnam', 'vietnamese']
 ].map(([code, name, g]) => ({ code, name, g }));
-const flag = code => code.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+const flag = code => code === 'kl' ? '🌴' : code.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
 let holidays = store.get('holidays', {});        // code -> { at, list:[{date:'YYYY-MM-DD', name}] }
 function parseIcs(text) {
   const out = [];
@@ -424,6 +436,7 @@ function parseIcs(text) {
 function fetchHolidays(force) {
   (opts.countries || []).forEach(code => {
     const c = COUNTRIES.find(x => x.code === code); if (!c) return;
+    if (code === 'kl') { holidays.kl = { at: Date.now(), list: keralaHolidays() }; renderDateLines(); return; }   // built in, works offline
     const h = holidays[code];
     if (!force && h && Date.now() - h.at < 7 * 864e5 && h.list.length) return;
     const y = new Date().getFullYear();
@@ -457,8 +470,11 @@ function upcomingHolidays() {
   return Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
 }
 const ymdLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+let dateKey = '';
 function renderDateLines() {
   const d = new Date();
+  const k = [d.toDateString(), opts.mlCal, opts.naal, opts.weekNo, JSON.stringify(opts.countries), JSON.stringify(upcomingHolidays())].join('|');
+  if (k === dateKey) return; dateKey = k;
   if (opts.mlCal) {
     const m = malayalamDate(d);
     $('mlDate').innerHTML = '';
@@ -519,13 +535,19 @@ async function weather(force) {
 }
 
 /* ---------- home favourites ---------- */
+let favKey = '', firstPaint = true;
 function renderFavs() {
+  // Coming back to home must not repaint: rebuild only when the list, names, icons or theme actually changed.
+  const key = JSON.stringify([favs, favs.map(p => names[p] || ''), opts.icons, opts.iconTint, apps.length]);
+  if (key === favKey) return;
+  favKey = key;
   const box = $('favs'); box.innerHTML = '';
+  box.classList.toggle('intro', firstPaint); firstPaint = false;
   if (!favs.length) { box.appendChild(el('div', 'empty-hint', 'Long-press any app and choose “Add to home”.')); return; }
   favs.forEach((p, i) => {
     const a = appBy(p); if (!a) return;
     const r = el('div', 'fav');
-    r.style.animationDelay = (i * 45) + 'ms';
+    if (box.classList.contains('intro')) r.style.animationDelay = (i * 45) + 'ms';
     if (opts.icons !== 'off') r.appendChild(icon(a));
     r.appendChild(label(a));
     press(r, () => open(a), () => appSheet(a));
@@ -541,9 +563,14 @@ function firstChar(a) {
   const c = n.charAt(0).toUpperCase();
   return /[A-Z]/.test(c) ? c : '#';
 }
-function renderDrawer() {
-  const list = $('appList'), scrub = $('scrub');
-  list.innerHTML = ''; scrub.innerHTML = '';
+let drawerKey = '';
+function renderDrawer(force) {
+  const key = JSON.stringify([apps.length, names, hidden, opts.icons, opts.iconTint]);
+  if (!force && key === drawerKey && $('appList').firstChild) return;   // nothing changed: reuse the built list (opens instantly)
+  drawerKey = key;
+  const outer = $('appList'), scrub = $('scrub');
+  outer.innerHTML = ''; scrub.innerHTML = '';
+  const list = el('div', 'app-inner'); outer.appendChild(list);
   const vis = apps.filter(a => !hidden.includes(a.pkg)).sort((a, b) => {
     const ma = isML(nameOf(a).charAt(0)), mb = isML(nameOf(b).charAt(0));
     if (ma !== mb) return ma ? 1 : -1;               // Latin names first, Malayalam after
@@ -581,7 +608,7 @@ function scrubFrame() {
     scrubLetter = best.dataset.k;
     A.tick();                                   // light haptic on every letter change
     const sec = document.getElementById('sec-' + scrubLetter);
-    if (sec) $('appList').scrollTo({ top: sec.offsetTop - $('appList').offsetTop, behavior: 'smooth' });
+    if (sec) { const L = $('appList'); L.scrollTop += sec.getBoundingClientRect().top - L.getBoundingClientRect().top; }
     const bub = $('bubble'); bub.textContent = scrubLetter;
     bub.classList.toggle('ml', isML(scrubLetter));
     bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop');
@@ -610,11 +637,33 @@ $('scrub').addEventListener('mousedown', e => { scrubTo(e); const mv = ev => scr
 function openDrawer() { renderDrawer(); $('appList').scrollTop = 0; document.body.classList.add('drawer', 'away'); }
 function closeDrawer() { document.body.classList.remove('drawer'); if (!document.body.classList.contains('searching')) document.body.classList.remove('away'); }
 
-/* swipe down at top of list closes the drawer */
+/* ends of the list: Android-style stretch, and a firm pull down at the top closes the drawer */
 (() => {
-  let y0 = null;
-  $('appList').addEventListener('touchstart', e => { y0 = $('appList').scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-  $('appList').addEventListener('touchmove', e => { if (y0 != null && e.touches[0].clientY - y0 > 90) { y0 = null; closeDrawer(); } }, { passive: true });
+  const L = $('appList'); let y0 = null, edge = 0, pull = 0;
+  const inner = () => L.firstChild;
+  L.addEventListener('touchstart', e => {
+    y0 = e.touches[0].clientY; pull = 0;
+    edge = L.scrollTop <= 0 ? 1 : (L.scrollTop + L.clientHeight >= L.scrollHeight - 1 ? -1 : 0);
+    const i = inner(); if (i) i.classList.remove('bounce');
+  }, { passive: true });
+  L.addEventListener('touchmove', e => {
+    if (y0 == null || !edge) return;
+    const dy = e.touches[0].clientY - y0;
+    if (edge === 1 && dy > 0 || edge === -1 && dy < 0) {
+      pull = Math.abs(dy);
+      const i = inner(); if (!i) return;
+      i.style.transformOrigin = edge === 1 ? '50% 0' : '50% 100%';
+      i.style.transform = 'scaleY(' + (1 + Math.min(0.08, pull / 2400)).toFixed(4) + ')';
+    }
+  }, { passive: true });
+  const release = () => {
+    const i = inner();
+    if (i && i.style.transform) { i.classList.add('bounce'); i.style.transform = ''; }
+    if (edge === 1 && pull > 140) closeDrawer();
+    y0 = null; edge = 0; pull = 0;
+  };
+  L.addEventListener('touchend', release, { passive: true });
+  L.addEventListener('touchcancel', release, { passive: true });
 })();
 
 /* ---------- home gestures ---------- */
@@ -693,7 +742,7 @@ function runSearch() {
     if (cs.length) { group('Contacts'); cs.forEach(c => row(c.name, '', () => { closeSearch(); A.openContact(c.uri); })); }
   }
   group('Search');
-  row('Ask Claude “' + raw.trim() + '”', 'claude', () => { closeSearch(); A.askClaude(raw.trim()); });
+  row('Ask Claude “' + raw.trim() + '”', 'claude', () => { resetOnReturn = true; A.askClaude(raw.trim()); });
   row('Search the web', 'web', () => { closeSearch(); A.webSearch(raw.trim()); });
   row('Find in Maps', 'maps', () => { closeSearch(); A.openUrl('geo:0,0?q=' + encodeURIComponent(raw.trim())); });
   row('YouTube', 'video', () => { closeSearch(); A.openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(raw.trim())); });
@@ -720,7 +769,7 @@ function opt(parent, text, value, fn, cls) {
   if (value != null) o.appendChild(el('span', 'v', value));
   o.addEventListener('click', fn); parent.appendChild(o); return o;
 }
-function refresh() { saveAll(); renderFavs(); if (document.body.classList.contains('drawer')) renderDrawer(); if (document.body.classList.contains('searching')) runSearch(); }
+function refresh() { saveAll(); favKey = ''; renderFavs(); drawerKey = ''; if (document.body.classList.contains('drawer')) renderDrawer(); if (document.body.classList.contains('searching')) runSearch(); }
 
 function appSheet(a) {
   openSheet(sh => {
@@ -794,8 +843,8 @@ window.onBack = () => {
   if (document.body.classList.contains('searching')) return closeSearch();
   if (document.body.classList.contains('drawer')) return closeDrawer();
 };
-window.onHome = () => { closeSheet(); closeSearch(); closeDrawer(); };
-window.onResume = () => { loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false); };
+window.onHome = () => { if (resetOnReturn) return settleHome(); closeSheet(); closeSearch(); closeDrawer(); };
+window.onResume = () => { if (resetOnReturn) settleHome(); loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false); };
 window.onContactsGranted = () => { if (document.body.classList.contains('searching')) runSearch(); A.toast('Contacts now appear in search'); };
 window.onThemeChanged = () => applyTheme();
 

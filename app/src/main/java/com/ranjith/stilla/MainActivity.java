@@ -121,6 +121,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setAllowUniversalAccessFromFileURLs(true);
         s.setTextZoom(100);
+        s.setOffscreenPreRaster(true);              // keep the list painted ahead of the finger
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -217,6 +219,8 @@ public class MainActivity extends Activity {
     }
 
     private void applyColors() {
+        // the window itself carries the theme colour, so nothing flashes before the page paints
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg()));
         getWindow().getDecorView().setBackgroundColor(bg());
         root.setBackgroundColor(bg());
         web.setBackgroundColor(bg());
