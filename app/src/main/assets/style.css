@@ -724,3 +724,7 @@ body.has-wall .sheet-full,body.has-wall .results{backdrop-filter:blur(var(--veil
 body.has-wall.away #bar{backdrop-filter:blur(var(--veil-blur,0px));-webkit-backdrop-filter:blur(var(--veil-blur,0px))}
 body.has-wall .app-inner.cardlist .grp{background:color-mix(in srgb,var(--tone) 78%,transparent)}
 .sp-sec > .sp-tiles{margin:0 0 10px}
+/* card list: real sizes everywhere (no estimated heights that make the top drift), and a little room above the first card */
+.app-inner.cardlist .row,.app-inner.cardlist .sec{content-visibility:visible;contain-intrinsic-size:none}
+.app-inner.cardlist .grp{content-visibility:auto;contain-intrinsic-size:auto 120px}
+.app-inner.cardlist{padding-top:8px;padding-bottom:12px}
