@@ -598,6 +598,24 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** "Download setup": a dated copy straight into Downloads/Buddha, never pruned. */
+    private void downloadSetup(String json) {
+        try {
+            android.content.ContentResolver cr = getContentResolver();
+            String name = "buddha-setup-" + new java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(new java.util.Date()) + ".json";
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/Buddha");
+            Uri u = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (u == null) throw new java.io.IOException("no file");
+            writeUri(u, json);
+            runOnUiThread(() -> Toast.makeText(this, "Saved to Downloads/Buddha/" + name, Toast.LENGTH_LONG).show());
+        } catch (Exception e) {
+            runOnUiThread(() -> Toast.makeText(this, "Couldn't save to Downloads", Toast.LENGTH_SHORT).show());
+        }
+    }
+
     /** Weekly copy into Downloads/Buddha (MediaStore, no permission needed), keeping the newest five. */
     private void autoBackupToDownloads(String json) {
         try {
@@ -1133,6 +1151,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void autoBackup(String json) { new Thread(() -> autoBackupToDownloads(json)).start(); }
+
+        @JavascriptInterface
+        public void downloadSetup(String json) { new Thread(() -> MainActivity.this.downloadSetup(json)).start(); }
 
         // ---------- Google Keep: open straight on a new text note ----------
         @JavascriptInterface

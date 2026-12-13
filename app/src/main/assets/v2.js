@@ -31,6 +31,8 @@ const IC = {
   rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   home: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  down: '<path d="M12 4v11M7 10l5 5 5-5M5 19h14"/>',
+  trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5M13.5 10.5v5"/>',
   folder: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
   swipe: '<path d="M19 12H6M10 7l-5 5 5 5"/>',
   hide: '<path d="M4 4l16 16"/><circle cx="12" cy="12" r="8"/>',
@@ -251,6 +253,7 @@ function backupPage(body, t) {
   t.textContent = 'Back up & restore';
   body.appendChild(el('div', 'note', 'Saves your app names (English and Malayalam), home list, folders, hidden apps, swipe actions, themes, fonts, clocks, holidays, Focus and widgets. Photos stay on your phone.'));
   const c = section(body, '');
+  srow(c, { icon: 'down', title: 'Download setup', value: 'Saves to Downloads/Buddha in one tap', keys: 'download export setup', onClick: () => { if (A.downloadSetup) A.downloadSetup(backupJson()); else A.toast('Update Buddha to use this'); } });
   srow(c, { icon: 'save', title: 'Save a backup file', value: 'Choose Downloads or Google Drive', onClick: () => A.saveBackup(backupJson(), 'buddha-backup-' + new Date().toISOString().slice(0, 10) + '.json') });
   srow(c, { icon: 'up', title: 'Restore from a file', value: 'Pick a buddha-backup or stilla-backup file', onClick: () => A.openBackup() });
   srow(c, { icon: 'cal', title: 'Weekly copy to Downloads/Buddha', value: 'Also after you rename an app · keeps the last five', toggle: { get: () => opts.autoBackup !== false, set: v => { opts.autoBackup = v; saveAll(); if (v) autoBackupNow(); } } });
@@ -259,6 +262,26 @@ function backupPage(body, t) {
   const b = el('div', 'btn-row'); const cp = el('button', 'btn', 'Copy'); const rs = el('button', 'btn pri', 'Restore this text');
   cp.onclick = () => { A.copy(ta.value); A.toast('Copied'); }; rs.onclick = () => restoreBackup(ta.value);
   b.append(cp, rs); body.appendChild(b);
+  const r = section(body, 'Start over');
+  srow(r, { icon: 'theme', title: 'Reset look & settings', value: 'Keeps your app names, home, folders and hidden apps', keys: 'reset default', onClick: () => confirmReset(false) });
+  srow(r, { icon: 'trash', title: 'Reset everything', value: 'Back to a fresh Buddha — a copy is saved to Downloads first', keys: 'reset erase clear', warn: 1, onClick: () => confirmReset(true) });
+}
+function confirmReset(all) {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', all ? 'Reset everything?' : 'Reset look & settings?'));
+    sh.appendChild(el('div', 'sub', (all ? 'Your names, home list, folders, hidden apps and every setting go back to a fresh start.' : 'Themes, fonts, background, clocks, holidays, widgets and all other settings go back to their defaults. Your app names, home list, folders and hidden apps stay.') + ' A copy of your current setup is saved to Downloads/Buddha first, so you can restore it.'));
+    const b = el('div', 'btn-row'); const no = el('button', 'btn', 'Cancel'); const yes = el('button', 'btn pri', 'Reset');
+    no.onclick = () => closeSheet();
+    yes.onclick = () => {
+      if (A.downloadSetup) A.downloadSetup(backupJson());
+      const keep = all ? ['stilla.fontScale'] : ['stilla.fontScale', 'stilla.names', 'stilla.favs', 'stilla.folders', 'stilla.hidden'];
+      Object.keys(localStorage).filter(k => k.startsWith('stilla.') && !keep.includes(k)).forEach(k => localStorage.removeItem(k));
+      if (!all) localStorage.setItem('stilla.opts', '{}');
+      if (A.removeImage) A.removeImage();
+      setTimeout(() => location.reload(), 600);
+    };
+    b.append(no, yes); sh.appendChild(b);
+  });
 }
 function backupJson() { return JSON.stringify({ app: 'buddha', v: 2, at: new Date().toISOString(), names, favs, hidden, folders, opts }); }
 function restoreBackup(text) {
