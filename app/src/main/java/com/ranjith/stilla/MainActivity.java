@@ -34,7 +34,9 @@ import android.provider.ContactsContract;
 import android.provider.Settings;
 import android.util.Base64;
 import android.util.TypedValue;
+import android.os.Build;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -620,6 +622,18 @@ public class MainActivity extends Activity {
                 if (d != dark) { dark = d; applyColors(); }
                 else applyColors();
             });
+        }
+
+        @JavascriptInterface
+        public void tick() {
+            // crisp, light tick for each letter while scrubbing
+            final int kind = Build.VERSION.SDK_INT >= 34 ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK : HapticFeedbackConstants.CLOCK_TICK;
+            runOnUiThread(() -> web.performHapticFeedback(kind));
+        }
+
+        @JavascriptInterface
+        public void haptic() {
+            runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS));
         }
 
         @JavascriptInterface

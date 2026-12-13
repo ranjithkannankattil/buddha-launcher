@@ -9,7 +9,7 @@ const A = window.Android || {
   toast: t => console.log('toast', t), copy: t => console.log('copy', t),
   location: () => '', isDark: () => false, setTheme: () => {},
   hasContacts: () => false, requestContacts: () => {}, contacts: () => '[]', openContact: () => {},
-  openWidgets: () => console.log('widgets'), expandNotifications: () => console.log('notifications')
+  openWidgets: () => console.log('widgets'), tick: () => {}, haptic: () => {}, expandNotifications: () => console.log('notifications')
 };
 const $ = id => document.getElementById(id);
 const J = (s, d) => { try { return s ? JSON.parse(s) : d; } catch (e) { return d; } };
@@ -53,7 +53,7 @@ const appBy = pkg => apps.find(a => a.pkg === pkg);
 /* ---------- long press ---------- */
 function press(node, onTap, onLong) {
   let t = null, fired = false, x = 0, y = 0;
-  node.addEventListener('pointerdown', e => { fired = false; x = e.clientX; y = e.clientY; clearTimeout(t); t = setTimeout(() => { fired = true; if (navigator.vibrate) navigator.vibrate(8); onLong && onLong(); }, 460); });
+  node.addEventListener('pointerdown', e => { fired = false; x = e.clientX; y = e.clientY; clearTimeout(t); t = setTimeout(() => { fired = true; A.haptic(); onLong && onLong(); }, 460); });
   node.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x) > 8 || Math.abs(e.clientY - y) > 8) { clearTimeout(t); } });
   ['pointerup', 'pointercancel'].forEach(ev => node.addEventListener(ev, () => clearTimeout(t)));
   node.addEventListener('click', e => { e.stopPropagation(); if (fired) { fired = false; return; } onTap && onTap(); });
@@ -140,24 +140,51 @@ function renderDrawer() {
     list.appendChild(r);
   });
 }
+/* Niagara-style scrubber: letters bow out in a wave around the finger, with a haptic tick per letter */
+let scrubLetter = null, scrubRaf = 0, scrubY = 0, scrubActive = false;
+function scrubFrame() {
+  scrubRaf = 0;
+  const spans = [...$('scrub').children]; if (!spans.length) return;
+  const y = scrubY, SIGMA = 58, PUSH = 54;
+  let best = null, bestD = 1e9;
+  spans.forEach(x => {
+    const b = x.getBoundingClientRect(), cy = b.top + b.height / 2, d = cy - y;
+    const g = scrubActive ? Math.exp(-(d * d) / (2 * SIGMA * SIGMA)) : 0;   // bell curve around the finger
+    x.style.transform = 'translateX(' + (-PUSH * g).toFixed(1) + 'px) scale(' + (1 + 0.85 * g).toFixed(3) + ')';
+    x.style.opacity = scrubActive ? (0.35 + 0.65 * g).toFixed(2) : '';
+    if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = x; }
+  });
+  if (!scrubActive) return;
+  spans.forEach(x => x.classList.toggle('on', x === best));
+  if (best.dataset.k !== scrubLetter) {
+    scrubLetter = best.dataset.k;
+    A.tick();                                   // light haptic on every letter change
+    const sec = document.getElementById('sec-' + scrubLetter);
+    if (sec) $('appList').scrollTo({ top: sec.offsetTop - $('appList').offsetTop, behavior: 'smooth' });
+    const bub = $('bubble'); bub.textContent = scrubLetter;
+    bub.classList.toggle('ml', isML(scrubLetter));
+    bub.classList.remove('pop'); void bub.offsetWidth; bub.classList.add('pop');
+  }
+  $('bubble').classList.add('on');
+  $('bubble').style.transform = 'translateY(' + (y - 36) + 'px)';
+}
 function scrubTo(e) {
   const t = e.touches ? e.touches[0] : e;
-  const spans = [...$('scrub').children]; if (!spans.length) return;
-  const r = $('scrub').getBoundingClientRect();
-  const first = spans[0].getBoundingClientRect(), last = spans[spans.length - 1].getBoundingClientRect();
-  const y = Math.min(Math.max(t.clientY, first.top), last.bottom - 1);
-  const s = spans.find(x => { const b = x.getBoundingClientRect(); return y >= b.top && y < b.bottom; }) || spans[spans.length - 1];
-  spans.forEach(x => x.classList.toggle('on', x === s));
-  const sec = document.getElementById('sec-' + s.dataset.k);
-  if (sec) $('appList').scrollTop = sec.offsetTop - $('appList').offsetTop;
-  $('bubble').textContent = s.dataset.k; $('bubble').classList.add('on');
-  $('bubble').style.top = Math.max(r.top, y - 36) + 'px';
+  scrubY = t.clientY; scrubActive = true;
+  $('scrub').classList.add('active');
+  if (!scrubRaf) scrubRaf = requestAnimationFrame(scrubFrame);
 }
-function scrubEnd() { $('bubble').classList.remove('on'); [...$('scrub').children].forEach(x => x.classList.remove('on')); }
+function scrubEnd() {
+  scrubActive = false; scrubLetter = null;
+  $('scrub').classList.remove('active');
+  $('bubble').classList.remove('on');
+  [...$('scrub').children].forEach(x => x.classList.remove('on'));
+  if (!scrubRaf) scrubRaf = requestAnimationFrame(scrubFrame);   // springs the letters back
+}
 $('scrub').addEventListener('touchstart', e => { e.preventDefault(); scrubTo(e); }, { passive: false });
 $('scrub').addEventListener('touchmove', e => { e.preventDefault(); scrubTo(e); }, { passive: false });
-$('scrub').addEventListener('touchend', scrubEnd);
-$('scrub').addEventListener('mousedown', scrubTo); $('scrub').addEventListener('mouseup', scrubEnd);
+$('scrub').addEventListener('touchend', scrubEnd); $('scrub').addEventListener('touchcancel', scrubEnd);
+$('scrub').addEventListener('mousedown', e => { scrubTo(e); const mv = ev => scrubTo(ev), up = () => { scrubEnd(); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
 
 function openDrawer() { renderDrawer(); $('appList').scrollTop = 0; document.body.classList.add('drawer', 'away'); }
 function closeDrawer() { document.body.classList.remove('drawer'); if (!document.body.classList.contains('searching')) document.body.classList.remove('away'); }
