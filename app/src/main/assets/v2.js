@@ -142,9 +142,9 @@ function buildSettings(body, titleEl) {
   tile('image', 'Background', opts.wallDaily ? opts.wallDaily.length + ' daily photos' : opts.wall && opts.wall.url ? 'Photo' : 'None', () => pushPage(wallSheet0));
   tile('type', 'English font', (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, () => pushPage(enFontSheet0));
   tile('size', 'Text size', FS[opts.textScale] + ' · ' + opts.density, () => pushPage(sizeSheet0));
-  body.appendChild(tiles);
 
   let c = section(body, 'Look');
+  c.parentNode.insertBefore(tiles, c);   // the four big tiles are part of Look
   srow(c, { dup: 1, icon: 'theme', title: 'Theme', value: th.ml + ' · ' + { auto: 'Auto', light: 'Day', dark: 'Night' }[opts.mode], onClick: () => pushPage(themeSheet0), keys: 'colour color dark night' });
   srow(c, { dup: 1, icon: 'image', title: 'Background', value: opts.wallDaily ? opts.wallDaily.length + ' daily photos' : opts.wall && opts.wall.url ? 'Photo' : 'None', onClick: () => pushPage(wallSheet0), keys: 'wallpaper photo' });
   srow(c, { dup: 1, icon: 'type', title: 'English font', value: (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, onClick: () => pushPage(enFontSheet0) });

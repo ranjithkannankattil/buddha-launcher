@@ -723,3 +723,4 @@ body.has-wall #home .ph{color:var(--wink);border-color:var(--wink);background:tr
 body.has-wall .sheet-full,body.has-wall .results{backdrop-filter:blur(var(--veil-blur,0px)) saturate(1.1);-webkit-backdrop-filter:blur(var(--veil-blur,0px)) saturate(1.1)}
 body.has-wall.away #bar{backdrop-filter:blur(var(--veil-blur,0px));-webkit-backdrop-filter:blur(var(--veil-blur,0px))}
 body.has-wall .app-inner.cardlist .grp{background:color-mix(in srgb,var(--tone) 78%,transparent)}
+.sp-sec > .sp-tiles{margin:0 0 10px}
