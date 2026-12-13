@@ -692,3 +692,5 @@ body.fav2 .fav,.app-inner.two .row{position:relative}
 body.fav2 .fav:has(> img,> .ph,> .mi,> .logo){font-size:calc(18px * var(--fs))}
 body.fav2 .favs > .fav-wrap:nth-child(even) .fav:has(> img,> .ph,> .mi) > .dot,.app-inner.two .row.rc:has(> img,> .ph,> .mi) > .dot{position:absolute;left:14px;top:calc(50% - 16px);transform:scale(.85)}
 body.fav2 .favs > .fav-wrap:nth-child(odd) .fav:has(> img,> .ph,> .mi) > .dot,.app-inner.two .row.lc:has(> img,> .ph,> .mi) > .dot{position:absolute;right:-6px;top:calc(50% - 16px);transform:scale(.85)}
+body.fav2 .fav,.app-inner.two .row{gap:8px}
+body.fav2 .favs > .fav-wrap:nth-child(odd) .fav > span,.app-inner.two .row.lc > span{text-align:right}

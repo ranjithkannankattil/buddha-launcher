@@ -702,3 +702,25 @@ applyFavCols();
   const time = $('time'), top = time.parentNode, col = el('div', 'tcol');
   top.insertBefore(col, time); col.append(time, $('dayNum'));
 })();
+
+/* ---------- names hug their icon: a wrapped name is only as wide as its longest line ---------- */
+function tightenNames(root) {
+  if (!root) return;
+  const spans = root.querySelectorAll('.fav > span:not(.dot):not(.ph):not(.mi), .row > span:not(.dot):not(.ph):not(.mi)');
+  spans.forEach(s => { s.style.width = ''; });
+  const r = document.createRange();
+  spans.forEach(s => {
+    if (!s.offsetParent) return;
+    r.selectNodeContents(s);
+    const rects = [...r.getClientRects()]; if (rects.length < 2) return;
+    let l = 1e9, rt = -1e9; rects.forEach(x => { l = Math.min(l, x.left); rt = Math.max(rt, x.right); });
+    s.style.width = Math.ceil(rt - l + 1) + 'px';
+  });
+}
+{
+  const _rf = renderFavs; renderFavs = function () { const out = _rf.apply(this, arguments); requestAnimationFrame(() => tightenNames($('favs'))); return out; };
+  const _rd = renderDrawer; renderDrawer = function () { const out = _rd.apply(this, arguments); requestAnimationFrame(() => tightenNames($('appList'))); return out; };
+  const _od = openDrawer; openDrawer = function () { const out = _od.apply(this, arguments); requestAnimationFrame(() => tightenNames($('appList'))); return out; };
+  document.fonts && document.fonts.ready.then(() => { tightenNames($('favs')); tightenNames($('appList')); });
+  window.addEventListener('resize', () => { tightenNames($('favs')); tightenNames($('appList')); });
+}
