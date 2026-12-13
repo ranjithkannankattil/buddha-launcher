@@ -160,6 +160,8 @@ function buildSettings(body, titleEl) {
   srow(c, { icon: 'grid', title: 'App icons', value: { off: 'Off', themed: 'Themed', original: 'Original' }[opts.icons] + (opts.icons !== 'off' ? (opts.iconsIn === 'home' ? ' · home only' : ' · everywhere') : ''), onClick: () => pushPage(iconsPage) });
 
   c = section(body, 'Home');
+  srow(c, { icon: 'ml', title: 'All app names in Malayalam', value: 'ഫോൺ, ക്യാമറ, വാട്സ്ആപ്പ്… your own names stay', keys: 'malayalam transliterate names script', toggle: toggle(() => !!opts.mlAll, v => { opts.mlAll = v; favKey = ''; favBase = ''; drawerKey = ''; refresh(); }) });
+  srow(c, { icon: 'type', title: 'Review Malayalam names', value: 'See every app and correct any name', keys: 'malayalam names review rename', onClick: () => pushPage(mlNamesPage) });
   srow(c, { icon: 'layers', title: 'Home apps in two columns', keys: 'columns grid home apps', toggle: toggle(() => opts.favCols !== 1, v => { opts.favCols = v ? 2 : 1; applyFavCols(); }) });
   srow(c, { icon: 'grid', title: 'All apps in two columns', keys: 'columns grid app list drawer', toggle: toggle(() => opts.drawerCols !== 1, v => { opts.drawerCols = v ? 2 : 1; drawerKey = ''; }) });
   srow(c, { icon: 'grid', title: 'Card layout', keys: 'cards modular minimal', toggle: toggle(() => opts.homeCards !== false, v => { opts.homeCards = v; applyCards(); }) });
@@ -750,6 +752,14 @@ function tightenNames(root) {
       s.dataset.words = '1';
     } else if (!s.dataset.words && s.childElementCount === 0) { s.classList.add('one'); s.dataset.words = '1'; }
   });
+  // a single long word that doesn't fit its column: shrink it a little (down to 80%), and only then let it wrap
+  spans.forEach(s => {
+    if (!s.classList.contains('one') || !s.offsetParent) return;
+    s.style.fontSize = ''; s.style.whiteSpace = '';
+    let k = 1; const base = parseFloat(getComputedStyle(s).fontSize);
+    while (s.scrollWidth > s.clientWidth + 1 && k > 0.8) { k -= 0.05; s.style.fontSize = (base * k).toFixed(1) + 'px'; }
+    if (s.scrollWidth > s.clientWidth + 1) s.style.setProperty('white-space', 'normal', 'important');
+  });
   const r = document.createRange();
   spans.forEach(s => {
     if (!s.offsetParent) return;
@@ -887,3 +897,14 @@ function newsPage(body, t) {
   L.addEventListener('touchend', () => { touching = false; }, { passive: true });
   L.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { if (!touching && L.scrollTop > 0 && L.scrollTop < 40) L.scrollTo({ top: 0, behavior: 'smooth' }); }, 140); }, { passive: true });
 })();
+
+/* every app with its Malayalam name; tap to write your own */
+function mlNamesPage(body, t) {
+  t.textContent = 'Malayalam names';
+  body.appendChild(el('div', 'note', 'Names written automatically from the English name. Tap one to write it your way — your own name always wins. Search still finds apps by their English names.'));
+  const c = section(body, '');
+  apps.filter(a => a.pkg !== 'stilla:settings').slice().sort((x, y) => x.label.localeCompare(y.label)).forEach(a => {
+    const own = names[a.pkg];
+    srow(c, { title: own || autoML(a.label), value: a.label + (own ? ' · your name' : ''), keys: (a.label + ' ' + (own || autoML(a.label))).toLowerCase(), onClick: () => { closeSettings(); appSheet(a); } });
+  });
+}
