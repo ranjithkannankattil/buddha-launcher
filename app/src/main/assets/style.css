@@ -718,3 +718,4 @@ body.fav2 .favs,.app-inner.two .gcols{align-items:center}
 body.fav2 .fav,.app-inner.two .row{align-items:center}
 body.fav2 .fav > :is(img,.ph,.mi,.logo),.app-inner.two .row > :is(img,.ph,.mi,.logo){align-self:center;margin-top:0}
 body.fav2 .fav > .dot:not([style*=absolute]){align-self:center;margin-top:0}
+body.has-wall #home .ph{color:var(--wink);border-color:var(--wink);background:transparent}
