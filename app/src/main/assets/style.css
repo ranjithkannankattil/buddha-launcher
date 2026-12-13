@@ -707,3 +707,9 @@ body.has-wall .app-inner.cardlist.two .gcols{background-image:linear-gradient(va
 .app-inner.cardlist{padding-left:0;padding-right:0}
 .app-inner.cardlist.two .gcols{padding-left:24px;padding-right:24px}
 body.has-wall.away #bar{background:var(--veil)}
+/* icons in a row share one horizontal line: each icon is centred on the first line of its name */
+body.fav2 .favs{align-items:start}
+body.fav2 .fav,.app-inner.two .row{align-items:flex-start}
+body.fav2 .fav > :is(img,.ph,.mi,.logo){align-self:flex-start;margin-top:calc(0.625em - 12px)}
+.app-inner.two .row > :is(img,.ph,.mi,.logo){align-self:flex-start;margin-top:calc(0.625em - 11px)}
+body.fav2 .fav > .dot:not([style*=absolute]){align-self:flex-start;margin-top:.2em}
