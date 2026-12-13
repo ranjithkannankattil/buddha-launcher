@@ -260,7 +260,9 @@ function applyWall(p) {
   R.setProperty('--wmuted', hex(mix(ink, light ? BLACK : WHITE, 0.25)));
   R.setProperty('--wshadow', light ? '0 1px 12px rgba(0,0,0,.28)' : '0 1px 12px rgba(255,255,255,.35)');
   R.setProperty('--glass', light ? 'rgba(20,20,20,.28)' : 'rgba(255,255,255,.55)');
-  R.setProperty('--veil', p.bg + 'E6');
+  const va = w.veil == null ? 0.9 : w.veil;
+  R.setProperty('--veil', p.bg + Math.round(va * 255).toString(16).padStart(2, '0'));
+  R.setProperty('--veil-blur', va < 0.98 ? Math.round((1 - va) * 40) + 'px' : '0px');
 }
 // Suggest a text colour for the picture. stats come from Java: luminance and average colour of the clock area and the app list area.
 function suggestInk(st) {
@@ -374,6 +376,7 @@ function wallSheet() {
     slider('Photo strength (transparency)', 10, 100, () => Math.round((w.opacity == null ? 1 : w.opacity) * 100), v => { w.opacity = v / 100; });
     slider('Monochrome', 0, 100, () => Math.round((w.mono || 0) * 100), v => { w.mono = v / 100; });
     slider('Soft focus (blur)', 0, 24, () => w.blur || 0, v => { w.blur = v; });
+    slider('Veil over photo in All apps & search', 30, 100, () => Math.round((w.veil == null ? 0.9 : w.veil) * 100), v => { w.veil = v / 100; });
     const b = el('div', 'btn-row');
     const sug = el('button', 'btn', 'Use suggestion'); sug.onclick = () => { const x = suggestInk(w.stats); w.ink = w.sug = x.best.h; saveAll(); applyTheme(); paint(); drawInks(); A.tick(); };
     const other = el('button', 'btn', 'Change photo'); other.onclick = () => { closeSheet(); A.pickImage(); };
