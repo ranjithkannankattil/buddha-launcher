@@ -149,3 +149,6 @@ body.has-wall .date2,body.has-wall .holrow,body.has-wall .holrow .hw,body.has-wa
 .row .mi{width:28px;height:28px;flex-basis:28px}
 .ph.mono{background:transparent;border:1.5px solid var(--itint);color:var(--itint)}
 body.has-wall #home .mi{background:var(--wink)}
+.date2 .sep{color:var(--muted)}
+.date2 .naal .ml{color:var(--accent)}
+body.has-wall .date2 .naal .ml{color:var(--wink)}

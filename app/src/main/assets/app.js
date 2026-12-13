@@ -25,7 +25,7 @@ let apps = [];                               // [{label, pkg}]
 let names = store.get('names', {});          // pkg -> custom name (any script)
 let favs = store.get('favs', null);          // [pkg]
 let hidden = store.get('hidden', []);        // [pkg]
-let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, weekNo: true, countries: ['in', 'it', 'gb'], holCount: 2, iconTint: 'accent' }, store.get('opts', {}));
+let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'it', 'gb'], holCount: 2, iconTint: 'accent' }, store.get('opts', {}));
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
 const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); };
@@ -363,6 +363,36 @@ function malayalamDate(date) {
   return { month: ML_MONTHS[idx], idx, day: n, year: ke };
 }
 
+/* Naal (nakshatram): sidereal Moon (Meeus ch. 47, main terms; Lahiri), Kerala rule —
+   the star at sunrise counts unless it ends within 6 nazhika (2h24m) of sunrise. Kerala sunrise ≈ 06:20 IST. */
+const NAALS = ['അശ്വതി', 'ഭരണി', 'കാർത്തിക', 'രോഹിണി', 'മകയിരം', 'തിരുവാതിര', 'പുണർതം', 'പൂയം', 'ആയില്യം', 'മകം', 'പൂരം', 'ഉത്രം', 'അത്തം', 'ചിത്തിര', 'ചോതി', 'വിശാഖം', 'അനിഴം', 'തൃക്കേട്ട', 'മൂലം', 'പൂരാടം', 'ഉത്രാടം', 'തിരുവോണം', 'അവിട്ടം', 'ചതയം', 'പൂരുരുട്ടാതി', 'ഉത്രട്ടാതി', 'രേവതി'];
+const MOON_TERMS = [[6288774,0,0,1,0],[1274027,2,0,-1,0],[658314,2,0,0,0],[213618,0,0,2,0],[-185116,0,1,0,0],[-114332,0,0,0,2],[58793,2,0,-2,0],[57066,2,-1,-1,0],[53322,2,0,1,0],[45758,2,-1,0,0],[-40923,0,1,-1,0],[-34720,1,0,0,0],[-30383,0,1,1,0],[15327,2,0,0,-2],[-12528,0,0,1,2],[10980,0,0,1,-2],[10675,4,0,-1,0],[10034,0,0,3,0],[8548,4,0,-2,0],[-7888,2,1,-1,0],[-6766,2,1,0,0],[-5163,1,0,-1,0],[4987,1,1,0,0],[4036,2,-1,1,0],[3994,2,0,2,0],[3861,4,0,0,0],[3665,2,0,-3,0],[-2689,0,1,-2,0],[-2602,2,0,-1,2],[2390,2,-1,-2,0],[-2348,1,0,1,0],[2236,2,-2,0,0],[-2120,0,1,2,0],[-2069,0,2,0,0]];
+function moonSidereal(ms) {
+  const T = ((ms + 69000) / 86400000 + 2440587.5 - 2451545) / 36525, r = Math.PI / 180;
+  const Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T;
+  const D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T;
+  const M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T * T;
+  const Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T;
+  const F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T * T;
+  const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  let sl = 0;
+  for (const [c, d, m, mp, f] of MOON_TERMS) sl += c * Math.pow(E, Math.abs(m)) * Math.sin((d * D + m * M + mp * Mp + f * F) * r);
+  sl += 3958 * Math.sin((119.75 + 131.849 * T) * r) + 1962 * Math.sin((Lp - F) * r) + 318 * Math.sin((53.09 + 479264.29 * T) * r);
+  const lon = Lp + sl / 1e6 - 0.00478 * Math.sin((125.04 - 1934.136 * T) * r);
+  const ayan = 23.85306 + 1.39722 * T + 0.00031 * T * T;
+  return ((lon - ayan) % 360 + 360) % 360;
+}
+const naalAt = ms => Math.floor(moonSidereal(ms) / (360 / 27));
+function naalOfDay(date) {
+  const y = date.getFullYear(), m = date.getMonth(), d = date.getDate();
+  const t = Date.UTC(y, m, d, 6 - 5, 20 - 30) + 144 * 60000;   // sunrise 06:20 IST + 6 nazhika
+  const i = naalAt(t);
+  // when does this star end? (for "until" time) — step forward in 10-minute hops, then refine
+  let e = t; while (naalAt(e) === i && e - t < 36 * 3600000) e += 600000;
+  let lo = e - 600000, hi = e; while (hi - lo > 30000) { const mid = (lo + hi) / 2; naalAt(mid) === i ? lo = mid : hi = mid; }
+  return { name: NAALS[i], index: i, ends: new Date(hi) };
+}
+
 /* ---------- day of year & ISO week ---------- */
 function dayOfYear(d) { return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 1)) / 864e5) + 1; }
 function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 864e5 + 1) / 7); }
@@ -433,6 +463,12 @@ function renderDateLines() {
     const m = malayalamDate(d);
     $('mlDate').innerHTML = '';
     $('mlDate').append(el('span', 'ml', m.month + ' ' + m.day + ', ' + m.year));
+    if (opts.naal) {
+      const nl = naalOfDay(d);
+      const t = el('span', 'naal'); t.append(el('span', 'ml', nl.name));
+      $('mlDate').append(el('span', 'sep', ' · '), t);
+      $('mlDate').onclick = () => A.toast(nl.name + ' until ' + nl.ends.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+    }
   } else $('mlDate').textContent = '';
   $('dayNum').textContent = opts.weekNo ? 'Day ' + dayOfYear(d) + ' · W' + isoWeek(d) : '';
   $('dateRow2').style.display = opts.mlCal || opts.weekNo ? '' : 'none';
@@ -724,6 +760,7 @@ function settingsSheet() {
     opt(o, 'App icons', opts.icons, () => { opts.icons = icm[(icm.indexOf(opts.icons) + 1) % 3]; closeSheet(); refresh(); settingsSheet(); });
     if (opts.icons === 'themed') opt(o, 'Icon colour', opts.iconTint === 'accent' ? 'theme accent' : 'text colour', () => { opts.iconTint = opts.iconTint === 'accent' ? 'ink' : 'accent'; saveAll(); applyTheme(); closeSheet(); settingsSheet(); });
     opt(o, 'Malayalam date', opts.mlCal ? 'on' : 'off', () => { opts.mlCal = !opts.mlCal; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
+    if (opts.mlCal) opt(o, 'Naal (star of the day)', opts.naal ? 'on' : 'off', () => { opts.naal = !opts.naal; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
     opt(o, 'Day & ISO week number', opts.weekNo ? 'on' : 'off', () => { opts.weekNo = !opts.weekNo; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
     opt(o, 'Holidays', (opts.countries || []).map(flag).join(' ') || 'none', later(holidaySheet));
     opt(o, '24-hour clock', opts.h24 ? 'on' : 'off', () => { opts.h24 = !opts.h24; saveAll(); tick(); closeSheet(); settingsSheet(); });
