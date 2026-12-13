@@ -204,7 +204,9 @@ const THEMES = [
   ['sandhya', 'Sandhya', 'സന്ധ്യ', 'Dusk', 'Vibrant', '#FFF3EF', '#3B1220', '#7A5560', '#E8454F'],
   ['kadal', 'Kadal', 'കടൽ', 'Sea', 'Vibrant', '#EEF9F9', '#0B3440', '#4E6E75', '#0FA3A8'],
   ['maambazham', 'Maambazham', 'മാമ്പഴം', 'Ripe mango', 'Vibrant', '#FFF8E6', '#3D2400', '#7A6440', '#F08A00'],
-  ['peeli', 'Peeli', 'പീലി', 'Peacock feather', 'Vibrant', '#EEF5F8', '#0D2340', '#566577', '#0E7C86']
+  ['peeli', 'Peeli', 'പീലി', 'Peacock feather', 'Vibrant', '#EEF5F8', '#0D2340', '#566577', '#0E7C86'],
+  ['pakalnizhal', 'Pakal Nizhal', 'പകൽ നിഴൽ', 'Day & shadow', 'Monochrome', '#FFFFFF', '#000000', '#6E6E6E', '#000000'],
+  ['rathri', 'Rathri', 'രാത്രി', 'Night & moonlight', 'Monochrome', '#000000', '#FFFFFF', '#9A9A9A', '#FFFFFF']
 ].map(([id, name, ml, en, group, bg, ink, soft, accent]) => ({ id, name, ml, en, group, bg, ink, soft, accent }));
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -215,6 +217,9 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
 const BLACK = [0, 0, 0], WHITE = [1, 1, 1];
 
 function palette(t, dark) {
+  if (t.id === 'rathri') return { bg: '#000000', surface: '#121212', ink: '#FFFFFF', ink2: '#D6D6D6', muted: '#9A9A9A', line: '#2A2A2A', accent: '#FFFFFF' };   // always night
+  if (t.id === 'pakalnizhal' && dark) return { bg: '#000000', surface: '#121212', ink: '#FFFFFF', ink2: '#D6D6D6', muted: '#9A9A9A', line: '#2A2A2A', accent: '#FFFFFF' };
+  if (t.id === 'pakalnizhal') return { bg: '#FFFFFF', surface: '#F5F5F5', ink: '#000000', ink2: '#2B2B2B', muted: '#6E6E6E', line: '#E2E2E2', accent: '#000000' };
   const bg = rgb(t.bg), ink = rgb(t.ink), soft = rgb(t.soft), acc = rgb(t.accent);
   if (!dark) return { bg: t.bg, surface: hex(mix(bg, WHITE, 0.6)), ink: t.ink, ink2: hex(mix(ink, bg, 0.25)), muted: t.soft, line: hex(mix(bg, ink, 0.1)), accent: t.accent };
   const dbg = mix(ink, BLACK, 0.55);                              // the theme's ink, deepened, becomes the night background
@@ -224,7 +229,7 @@ function palette(t, dark) {
 function isNight() { return opts.mode === 'dark' || (opts.mode === 'auto' && (A.isDark() === true || A.isDark() === 'true' || (!window.Android && matchMedia('(prefers-color-scheme: dark)').matches))); }
 let themeKey = '';
 function applyTheme() {
-  const t = THEMES.find(x => x.id === opts.palette) || THEMES[0], dark = isNight(), p = palette(t, dark), R = document.documentElement.style;
+  const t = THEMES.find(x => x.id === opts.palette) || THEMES[0], dark = t.id === 'rathri' || isNight(), p = palette(t, dark), R = document.documentElement.style;
   const tk = JSON.stringify([t.id, dark, opts.textScale, opts.density, opts.wall, opts.iconTint]);
   if (tk === themeKey) return; themeKey = tk;
   Object.entries(p).forEach(([k, v]) => R.setProperty('--' + k, v));
