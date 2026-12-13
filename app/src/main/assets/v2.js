@@ -909,11 +909,22 @@ function loadNews(force) {
     .finally(() => { newsBusy = false; $('newsRef').classList.remove('spin'); });
 }
 function drawNews(items, failed) {
-  const chips = $('newsChips'); chips.innerHTML = '';
-  [{ label: 'For you', all: 1 }].concat(newsFeeds()).forEach(f => {
+  const chips = $('newsChips'), keep = chips.scrollLeft; chips.innerHTML = '';
+  const chipList = [{ label: 'For you', all: 1 }].concat(newsFeeds());
+  const one = () => chipList.forEach(f => {
     const id = f.all ? 'all' : f.label, c = el('button', 'nchip' + (newsSel === id ? ' on' : '') + (isML(f.label) ? ' ml' : ''), f.label);
     c.onclick = () => { newsSel = id; drawNews(items); A.tick && A.tick(); }; chips.appendChild(c);
   });
+  one();
+  // endless chips: if they don't all fit, lay out three copies and keep the view in the middle one, wrapping silently at the ends
+  const setW = chips.scrollWidth, fits = setW <= chips.clientWidth + 2;
+  chips.classList.toggle('loop', !fits);
+  if (!fits) {
+    const gap = parseFloat(getComputedStyle(chips).columnGap || getComputedStyle(chips).gap) || 8, period = setW - parseFloat(getComputedStyle(chips).paddingLeft) - parseFloat(getComputedStyle(chips).paddingRight) + gap;
+    one(); one(); chips.dataset.period = period;
+    chips.scrollLeft = keep && chips.dataset.ready ? keep : period;
+    chips.dataset.ready = '1';
+  }
   const box = $('newsList'); box.innerHTML = '';
   if (failed) { box.appendChild(el('div', 'note', 'Couldn’t reach Google News. Check the connection and tap refresh.')); return; }
   let list = newsSel === 'all' ? items : items.filter(x => x.feed === newsSel);
@@ -966,6 +977,10 @@ function newsPage(body, t) {
 }
 (() => {
   $('newsTune').appendChild(ico('tune')); $('newsRef').appendChild(ico('refresh'));
+  $('newsChips').addEventListener('scroll', () => {
+    const c = $('newsChips'), p = +c.dataset.period; if (!c.classList.contains('loop') || !p) return;
+    if (c.scrollLeft < p * 0.5) c.scrollLeft += p; else if (c.scrollLeft > p * 1.5) c.scrollLeft -= p;
+  }, { passive: true });
   $('newsTune').onclick = () => { newsReturn = true; pushPage(newsPage); };
   $('newsRef').onclick = () => { loadNews(true); A.tick && A.tick(); };
   sideDrag($('right'), 1, closeRight, $('left'), () => { document.body.classList.remove('right-open', 'away-l'); document.body.classList.add('left-open', 'away-r'); renderLeft(); },
