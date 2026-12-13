@@ -929,7 +929,7 @@ function firstChar(a) {
 }
 let drawerKey = '';
 function renderDrawer(force) {
-  const key = JSON.stringify([apps.length, names, hidden, opts.icons, opts.iconsIn, opts.iconTint, focusActive() && opts.focus.apps]);
+  const key = JSON.stringify([apps.length, names, hidden, opts.favCols, opts.icons, opts.iconsIn, opts.iconTint, focusActive() && opts.focus.apps]);
   if (!force && key === drawerKey && $('appList').firstChild) return;   // nothing changed: reuse the built list (opens instantly)
   drawerKey = key;
   const outer = $('appList'), scrub = $('scrub');
@@ -941,16 +941,22 @@ function renderDrawer(force) {
     return sortKey(a).localeCompare(sortKey(b), ma ? 'ml' : 'en');
   });
   $('appCount').textContent = vis.length;
-  let cur = null;
+  let cur = null, grp = list, gi = 0;
+  const cols2 = opts.favCols !== 1;
+  list.classList.toggle('two', cols2);
   vis.forEach(a => {
     const f = firstChar(a);
-    if (f !== cur) { cur = f; const s = el('div', 'sec', f); s.id = 'sec-' + f; list.appendChild(s); const l = el('span', '', f); l.dataset.k = f; scrub.appendChild(l); }
-    const r = el('div', 'row'); r.dataset.pkg = a.pkg;
+    if (f !== cur) {
+      cur = f; const s = el('div', 'sec', f); s.id = 'sec-' + f;
+      if (cols2) { const g = el('div', 'grp'); g.appendChild(s); grp = el('div', 'gcols'); g.appendChild(grp); list.appendChild(g); gi = 0; } else list.appendChild(s);
+      const l = el('span', '', f); l.dataset.k = f; scrub.appendChild(l);
+    }
+    const r = el('div', 'row' + (cols2 ? (gi++ % 2 ? ' rc' : ' lc') : '')); r.dataset.pkg = a.pkg;
     if (opts.icons !== 'off' && opts.iconsIn === 'everywhere') r.appendChild(icon(a));
     r.appendChild(label(a));
     const n = opts.notifDots && notifs[a.pkg]; if (n) r.appendChild(el('span', 'dot', n.count > 1 ? String(n.count) : ''));
     press(r, () => open(a), () => appSheet(a));
-    list.appendChild(r);
+    grp.appendChild(r);
   });
 }
 /* Niagara-style scrubber: letters bow out in a wave around the finger, with a haptic tick per letter */

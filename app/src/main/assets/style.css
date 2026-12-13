@@ -607,3 +607,44 @@ body.has-wall.fav2 .favs{background-image:linear-gradient(color-mix(in srgb,var(
 body.fav2 .favs > .fav-wrap:nth-child(odd):not(.folder.open) .fav{justify-content:flex-end;text-align:right}
 body.fav2 .favs > .fav-wrap:nth-child(odd) .fav > .dot{order:-1}
 body.fav2 .favs{background-size:1px calc(100% - 26px);background-position:50% 14px}
+/* app list: letter groups as cards, two columns meeting at a centre line */
+.app-inner.two{display:flex;flex-direction:column;gap:12px;padding:0 18px 0 18px}
+.app-inner.two .grp{background:var(--tone);border-radius:26px;padding:10px 14px 12px}
+.app-inner.two .sec{padding:4px 4px 2px;margin:0}
+.app-inner.two .gcols{display:grid;grid-template-columns:1fr 1fr;column-gap:30px;background:linear-gradient(var(--line),var(--line)) center/1px calc(100% - 16px) no-repeat}
+.app-inner.two .row{font-size:calc(17px * var(--fs));padding:9px 0;min-width:0;gap:8px;border-radius:14px;transition:background .25s,transform .4s var(--spring)}
+.app-inner.two .row > span:not(.dot):not(.ph){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-inner.two .row.lc{justify-content:flex-end;text-align:right}
+.app-inner.two .row.lc > .dot{order:-1}
+.app-inner.two .row:active{background:var(--tone2);transform:scale(.97)}
+.app-inner.two .row img,.app-inner.two .row .ph{width:22px;height:22px;flex-basis:22px}
+body.has-wall .app-inner.two .grp{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+/* settings: hero card and quick tiles */
+.sp-hero{background:linear-gradient(150deg,var(--accC) 0%,var(--tone) 80%);border-radius:30px;padding:20px 22px;margin-bottom:12px;position:relative;overflow:hidden}
+.sp-hero::after{content:"";position:absolute;width:200px;height:200px;right:-60px;top:-80px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%)}
+.sp-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.sp-tile{all:unset;box-sizing:border-box;background:var(--tone);border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;position:relative;transition:transform .4s var(--spring),background .25s;cursor:pointer}
+.sp-tile:active{transform:scale(.96);background:var(--tone2)}
+.sp-tile > svg{width:22px;height:22px;margin-bottom:10px;color:var(--accent)}
+.sp-tile .tt{font-size:14.5px;color:var(--ink)}
+.sp-tile .tv{font-size:12px;color:var(--label);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.tsw{position:absolute;top:14px;right:14px;display:flex}
+.tsw i{width:16px;height:16px;border-radius:50%;margin-left:-5px;box-shadow:0 0 0 2px var(--tone)}
+.sp-row.dup{display:none}
+.sp-q .sp-row.dup{display:flex}
+.sp-q .sp-tiles{display:none}
+/* app list v2: one spine down the middle, letters as beads on it */
+.app-inner.two{gap:0;padding:0 8px}
+.app-inner.two .grp{background:none;border-radius:0;padding:0}
+body.has-wall .app-inner.two .grp{background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.app-inner.two .sec{display:flex;justify-content:center;padding:10px 0 6px;color:var(--accent)}
+.app-inner.two .sec::before{content:attr(id);display:none}
+.app-inner.two .gcols{background-size:1px 100%;background-position:center}
+.app-inner.two .gcols{column-gap:36px}
+.app-inner.two .sec{font-size:12.5px;font-weight:500}
+.app-inner.two .grp .sec{position:relative}
+.app-inner.two .grp .sec span{}
+.app-inner.two .sec{width:30px;height:30px;margin:6px auto;padding:0;border-radius:50%;background:var(--accC);display:grid;place-items:center;font-size:13px;letter-spacing:0;color:var(--onAcc)}
+body.has-wall .app-inner.two .sec{background:var(--glass);color:var(--wink)}
+.app-inner.two .gcols{background-size:1px 100%}
+.app-inner.two .grp{background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}.app-inner.two .gcols{background:none}
