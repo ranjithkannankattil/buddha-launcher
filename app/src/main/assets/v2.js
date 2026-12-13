@@ -592,3 +592,38 @@ function applyCards() { document.body.classList.toggle('cards', opts.homeCards !
   document.body.classList.add('boot');
   setTimeout(() => document.body.classList.remove('boot'), 1400);
 })();
+
+/* ---------- v5: fluid home details — weather glyphs, screen-time ring ---------- */
+const WXI = {
+  sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  part: '<circle cx="9" cy="9" r="3.4"/><path d="M9 2.8v1.4M3 9h1.4M4.7 4.7l1 1M13.3 4.7l-1 1"/><path d="M8.5 19h9a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.5 1.2A2.9 2.9 0 0 0 8.5 19z"/>',
+  cloud: '<path d="M7 18.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 18.5z"/>',
+  rain: '<path d="M7 14.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 14.5z"/><path d="M8.5 17.5l-1 3M12.5 17.5l-1 3M16.5 17.5l-1 3"/>',
+  snow: '<path d="M7 14.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 14.5z"/><path d="M8 18.5h.01M12 20h.01M16 18.5h.01" stroke-width="2.6"/>',
+  fog: '<path d="M4 9h16M6 13h12M4 17h16"/>',
+  storm: '<path d="M7 14.5h10.5a4 4 0 0 0 .4-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 14.5z"/><path d="M12.5 15.5l-2 3.5h3l-2 3.5"/>'
+};
+function wxGlyph(w) {
+  const k = /storm/.test(w) ? 'storm' : /snow/.test(w) ? 'snow' : /rain|shower|drizzle/.test(w) ? 'rain' : /fog/.test(w) ? 'fog' : /partly/.test(w) ? 'part' : /cloud/.test(w) ? 'cloud' : 'sun';
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'wxi'); s.innerHTML = WXI[k]; return s;
+}
+const _renderWx = renderWx;
+renderWx = function (text) {
+  _renderWx(text);
+  const ww = $('wx').querySelector('.ww'); if (!ww) return;
+  const t = $('wx').querySelector('.wt'), top = el('div', 'wtop'); top.append(wxGlyph(ww.textContent), t); $('wx').prepend(top);
+};
+renderScreenTime = function () {
+  let ms = null;
+  if (opts.screenTime && A.usageAccess()) { const u = J(A.usageToday(), {}); if (u.total != null) ms = u.total; }
+  const key = ms == null ? '' : hm(ms);
+  if (key === stText) return; stText = key;
+  const st = $('st'); st.innerHTML = '';
+  if (ms == null) return;
+  const f = Math.min(1, ms / (4 * 3600000)), C = 2 * Math.PI * 19;
+  st.innerHTML = '<svg viewBox="0 0 48 48" class="ring"><circle cx="24" cy="24" r="19" class="rb"/><circle cx="24" cy="24" r="19" class="rf" stroke-dasharray="' + (C * f).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>';
+  const tx = el('div', 'stx'); tx.append(el('div', 'stv', key), el('div', 'stl', 'screen today')); st.append(tx);
+};
+stText = 'x'; renderScreenTime();
+try { const c = store.get('wx', null); if (c && c.text) renderWx(c.text); } catch (e) {}

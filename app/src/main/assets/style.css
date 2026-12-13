@@ -529,3 +529,35 @@ body.cards.boot .clocks{animation-delay:.06s}body.cards.boot .hol{animation-dela
 .cards .st{max-width:118px;font-size:calc(12.5px * var(--fs))}
 .cards .hol .holrow{flex-wrap:nowrap}
 .cards .hol .holrow .hw{min-width:46px}
+/* v5: a more modern, fluid home */
+:root{--accC:color-mix(in srgb,var(--accent) 15%,var(--bg));--accC2:color-mix(in srgb,var(--accent) 24%,var(--bg));--onAcc:color-mix(in srgb,var(--accent) 70%,var(--ink))}
+.cards .clock{gap:12px}
+.cards .hero{background:linear-gradient(150deg,var(--accC) 0%,var(--tone) 75%);border-radius:34px;padding:22px 24px 20px;position:relative;overflow:hidden}
+.cards .hero::after{content:"";position:absolute;width:220px;height:220px;right:-70px;top:-90px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);pointer-events:none}
+.cards .hero .time{font-weight:200;font-size:calc(66px * var(--fs));letter-spacing:-2.5px}
+.wtop{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.wxi{width:26px;height:26px;fill:none;stroke:var(--onAcc);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.cards .clocks{border-radius:26px;padding:14px 18px}
+.cards .clocks .ckt{font-size:1.25em;font-weight:400;letter-spacing:-.3px}
+.cards .hol{background:var(--accC);border-radius:26px}
+.cards .hol .holrow .hw{color:var(--onAcc);opacity:.85}
+.cards .st{max-width:none;border-radius:26px;gap:10px;padding:10px 14px 10px 10px}
+.ring{width:44px;height:44px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:5;stroke-linecap:round}
+.ring .rb{stroke:var(--tone2)}.ring .rf{stroke:var(--accent);transition:stroke-dasharray 1s var(--spring)}
+.stv{font-size:calc(15px * var(--fs));color:var(--ink);font-weight:500;letter-spacing:-.2px}
+.stl{font-size:calc(11px * var(--fs));color:var(--label)}
+.cards .media.on{background:var(--accC2);border-radius:26px}
+.cards .media.on button{border-radius:50%}
+.cards .media.on button:last-child,.cards .media.on button:nth-last-child(2){background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.cards .favs .fav{margin:0 -14px;padding-left:14px;padding-right:14px;border-radius:22px;transition:background .25s,transform .4s var(--spring)}
+.cards .favs .fav:active{background:var(--tone);transform:scale(.98)}
+.cards .search{background:var(--tone);box-shadow:0 10px 30px -12px color-mix(in srgb,var(--ink) 30%,transparent)}
+body.cards.has-wall .hero{background:var(--glass)}
+body.cards.has-wall .hero::after{display:none}
+body.cards.has-wall .wxi{stroke:var(--wink)}
+body.cards.has-wall .stv,body.cards.has-wall .stl{color:var(--wink)}
+body.cards.has-wall .ring .rb{stroke:color-mix(in srgb,var(--wink) 25%,transparent)}body.cards.has-wall .ring .rf{stroke:var(--wink)}
+body.cards.has-wall .hol,body.cards.has-wall .media.on{background:var(--glass)}
+body.cards.has-wall .hol .holrow .hw,body.cards.has-wall .media .mta,body.cards.has-wall .media .mt span:last-child{color:var(--wink);opacity:.75}
+body.cards.has-wall .media.on button:last-child,body.cards.has-wall .media.on button:nth-last-child(2){background:color-mix(in srgb,var(--wink) 18%,transparent)}
