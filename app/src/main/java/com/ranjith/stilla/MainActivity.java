@@ -706,6 +706,57 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void fetchText(String url, String id) {
+            new Thread(() -> {
+                boolean ok = false; String body = "";
+                java.net.HttpURLConnection c = null;
+                try {
+                    c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(15000);
+                    c.setRequestProperty("User-Agent", "Stilla launcher");
+                    if (c.getResponseCode() == 200) {
+                        try (java.io.InputStream in = c.getInputStream()) {
+                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                            byte[] buf = new byte[16384]; int n;
+                            while ((n = in.read(buf)) > 0 && bos.size() < 3_000_000) bos.write(buf, 0, n);
+                            body = bos.toString("UTF-8");
+                            ok = true;
+                        }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                js("window.onFetched && window.onFetched(" + JSONObject.quote(id) + "," + ok + "," + JSONObject.quote(body) + ")");
+            }).start();
+        }
+
+        /** The app's monochrome (Android 13 "themed icon") layer as a white mask; falls back to the adaptive foreground. */
+        @JavascriptInterface
+        public String themedIcon(String pkg) {
+            try {
+                Drawable d = getPackageManager().getApplicationIcon(pkg);
+                if (!(d instanceof android.graphics.drawable.AdaptiveIconDrawable)) return "";
+                android.graphics.drawable.AdaptiveIconDrawable ad = (android.graphics.drawable.AdaptiveIconDrawable) d;
+                Drawable layer = Build.VERSION.SDK_INT >= 33 ? ad.getMonochrome() : null;
+                if (layer == null) layer = ad.getForeground();
+                if (layer == null) return "";
+                int size = 96, pad = size / 4;
+                Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(bmp);
+                layer.setBounds(-pad, -pad, size + pad, size + pad);   // adaptive layers are 108dp with a 72dp visible centre
+                layer.draw(c);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, bos);
+                bmp.recycle();
+                return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
         public void setColors(String json) {
             runOnUiThread(() -> {
                 prefs.edit().putString("colors", json).apply();

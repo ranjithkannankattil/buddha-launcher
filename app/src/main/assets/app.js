@@ -25,12 +25,20 @@ let apps = [];                               // [{label, pkg}]
 let names = store.get('names', {});          // pkg -> custom name (any script)
 let favs = store.get('favs', null);          // [pkg]
 let hidden = store.get('hidden', []);        // [pkg]
-let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari' }, store.get('opts', {}));
+let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, weekNo: true, countries: ['in', 'it', 'gb'], holCount: 2, iconTint: 'accent' }, store.get('opts', {}));
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
+if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
 const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); };
 const nameOf = a => names[a.pkg] || a.label;
 const iconCache = {};
+const monoCache = {};
 function icon(a, size) {
+  if (opts.icons === 'themed') {
+    if (!(a.pkg in monoCache)) monoCache[a.pkg] = (A.themedIcon && A.themedIcon(a.pkg)) || '';
+    const m = monoCache[a.pkg];
+    if (m) { const i = el('span', 'mi'); i.style.webkitMaskImage = i.style.maskImage = 'url(data:image/png;base64,' + m + ')'; return i; }
+    return el('span', 'ph mono', a.label.charAt(0));
+  }
   if (!(a.pkg in iconCache)) iconCache[a.pkg] = A.icon(a.pkg) || '';
   const src = iconCache[a.pkg];
   if (src) { const i = el('img'); i.src = 'data:image/png;base64,' + src; i.alt = ''; return i; }
@@ -193,11 +201,13 @@ function applyTheme() {
   const t = THEMES.find(x => x.id === opts.palette) || THEMES[0], dark = isNight(), p = palette(t, dark), R = document.documentElement.style;
   Object.entries(p).forEach(([k, v]) => R.setProperty('--' + k, v));
   document.documentElement.classList.toggle('dark', dark);
+  R.setProperty('--itint', opts.iconTint === 'ink' ? 'var(--ink)' : 'var(--accent)');
   R.setProperty('--fs', opts.textScale); R.setProperty('--pad', { compact: 0.7, comfortable: 1, spacious: 1.45 }[opts.density] || 1);
   applyWall(p);
   if (A.setColors) A.setColors(JSON.stringify({ bg: p.bg, ink: p.ink, muted: p.muted, surface: p.surface, dark }));
   else A.setTheme(dark ? 'dark' : 'light');
 }
+
 
 /* ---------- background image ---------- */
 // opts.wall = { url, ink, dim, sug } — dim -1..1 (negative lightens, positive darkens); sug = suggested ink
@@ -325,8 +335,135 @@ function tick() {
   if (!opts.h24) hh = hh % 12 || 12;
   $('time').textContent = (opts.h24 ? String(hh).padStart(2, '0') : hh) + ':' + String(d.getMinutes()).padStart(2, '0');
   $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  if (tick.day !== d.getDate()) { tick.day = d.getDate(); renderDateLines(); }
 }
 setInterval(tick, 5000);
+
+/* ---------- Malayalam calendar ---------- */
+/* Malayalam (Kollam era) calendar: the month changes at the solar sankranti (sun entering a sidereal sign, Lahiri ayanamsa).
+   Kerala rule: if the sankranti falls before ~3/5 of the daytime (≈13:12 IST) that day is day 1, otherwise the next day. */
+const ML_MONTHS = ['മേടം', 'ഇടവം', 'മിഥുനം', 'കർക്കടകം', 'ചിങ്ങം', 'കന്നി', 'തുലാം', 'വൃശ്ചികം', 'ധനു', 'മകരം', 'കുംഭം', 'മീനം'];
+function sunSidereal(ms) {
+  const jd = ms / 86400000 + 2440587.5, T = (jd - 2451545) / 36525, r = Math.PI / 180;
+  const L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T;
+  const M = (357.52911 + 35999.05029 * T - 0.0001537 * T * T) * r;
+  const C = (1.914602 - 0.004817 * T) * Math.sin(M) + (0.019993 - 0.000101 * T) * Math.sin(2 * M) + 0.000289 * Math.sin(3 * M);
+  const app = L0 + C - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136 * T) * r);
+  const ayan = 23.85306 + 1.39722 * T + 0.00031 * T * T;           // Lahiri
+  return ((app - ayan) % 360 + 360) % 360;
+}
+const cutoff = (y, m, d) => Date.UTC(y, m, d, 13 - 5, 12 - 30);        // 13:12 IST in UTC
+function signOn(y, m, d) { return Math.floor(sunSidereal(cutoff(y, m, d)) / 30); }
+function malayalamDate(date) {
+  const y = date.getFullYear(), m = date.getMonth(), d = date.getDate();
+  const idx = signOn(y, m, d);
+  let n = 1;
+  while (n < 33 && signOn(y, m, d - n) === idx) n++;
+  const ke = idx >= 4 && idx <= 8 && m >= 7 ? y - 824 : y - 825;   // the Kollam year turns at Chingam 1
+  return { month: ML_MONTHS[idx], idx, day: n, year: ke };
+}
+
+/* ---------- day of year & ISO week ---------- */
+function dayOfYear(d) { return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 1)) / 864e5) + 1; }
+function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 864e5 + 1) / 7); }
+
+/* ---------- public holidays ---------- */
+// Google's public holiday calendars (fetched natively, no key). Countries Google doesn't cover fall back to Nager.Date.
+const COUNTRIES = [
+  ['in', 'India', 'indian'], ['it', 'Italy', 'italian'], ['gb', 'United Kingdom', 'uk'], ['us', 'United States', 'usa'], ['cn', 'China', 'china'],
+  ['kr', 'South Korea', 'south_korea'], ['mz', 'Mozambique', null], ['ae', 'UAE', null], ['sa', 'Saudi Arabia', null], ['qa', 'Qatar', null],
+  ['au', 'Australia', 'australian'], ['at', 'Austria', 'austrian'], ['br', 'Brazil', 'brazilian'], ['ca', 'Canada', 'canadian'], ['dk', 'Denmark', 'danish'],
+  ['fi', 'Finland', 'finnish'], ['fr', 'France', 'french'], ['de', 'Germany', 'german'], ['gr', 'Greece', 'greek'], ['hk', 'Hong Kong', 'hong_kong'],
+  ['id', 'Indonesia', 'indonesian'], ['ie', 'Ireland', 'irish'], ['jp', 'Japan', 'japanese'], ['my', 'Malaysia', 'malaysia'], ['mx', 'Mexico', 'mexican'],
+  ['nl', 'Netherlands', 'dutch'], ['nz', 'New Zealand', 'new_zealand'], ['no', 'Norway', 'norwegian'], ['ph', 'Philippines', 'philippines'], ['pl', 'Poland', 'polish'],
+  ['pt', 'Portugal', 'portuguese'], ['sg', 'Singapore', 'singapore'], ['za', 'South Africa', 'sa'], ['es', 'Spain', 'spain'], ['se', 'Sweden', 'swedish'],
+  ['ch', 'Switzerland', null], ['tw', 'Taiwan', 'taiwan'], ['th', 'Thailand', 'thai'], ['vn', 'Vietnam', 'vietnamese']
+].map(([code, name, g]) => ({ code, name, g }));
+const flag = code => code.toUpperCase().replace(/./g, ch => String.fromCodePoint(127397 + ch.charCodeAt(0)));
+let holidays = store.get('holidays', {});        // code -> { at, list:[{date:'YYYY-MM-DD', name}] }
+function parseIcs(text) {
+  const out = [];
+  text.replace(/\r\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1).forEach(ev => {
+    const d = (ev.match(/DTSTART[^:]*:(\d{8})/) || [])[1], n = (ev.match(/SUMMARY[^:]*:(.*)/) || [])[1], desc = (ev.match(/DESCRIPTION[^:]*:(.*)/) || [''])[0];
+    if (!d || !n) return;
+    if (/Observance/i.test(desc)) return;                              // keep holidays, skip "observances" like Valentine's Day
+    out.push({ date: d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8), name: n.replace(/\\,/g, ',').replace(/\;/g, ';').trim() });
+  });
+  return out;
+}
+function fetchHolidays(force) {
+  (opts.countries || []).forEach(code => {
+    const c = COUNTRIES.find(x => x.code === code); if (!c) return;
+    const h = holidays[code];
+    if (!force && h && Date.now() - h.at < 7 * 864e5 && h.list.length) return;
+    const y = new Date().getFullYear();
+    const done = list => { if (list && list.length) { holidays[code] = { at: Date.now(), list }; store.set('holidays', holidays); renderDateLines(); } };
+    const nager = () => Promise.all([y, y + 1].map(yy => fetchText('https://date.nager.at/api/v3/PublicHolidays/' + yy + '/' + code.toUpperCase())))
+      .then(r => done(r.flatMap(t => J(t, [])).map(x => ({ date: x.date, name: x.name || x.localName })))).catch(() => {});
+    const gid = c.g ? 'en.' + c.g : 'en.' + code + '.official';
+    fetchText('https://calendar.google.com/calendar/ical/' + encodeURIComponent(gid + '#holiday@group.v.calendar.google.com') + '/public/basic.ics')
+      .then(t => { const l = parseIcs(t); if (l.length) done(l); else nager(); }).catch(nager);
+  });
+}
+// native fetch (no browser CORS limits); falls back to window.fetch in a desktop browser
+const pending = {};
+function fetchText(url) {
+  if (!window.Android || !A.fetchText) return fetch(url).then(r => { if (!r.ok) throw 0; return r.text(); });
+  return new Promise((res, rej) => { const id = 'f' + Math.random().toString(36).slice(2); pending[id] = { res, rej }; A.fetchText(url, id); });
+}
+window.onFetched = (id, ok, text) => { const p = pending[id]; if (!p) return; delete pending[id]; ok ? p.res(text) : p.rej(); };
+function upcomingHolidays() {
+  const today = ymdLocal(new Date()), until = ymdLocal(new Date(Date.now() + 45 * 864e5));
+  const map = {};
+  (opts.countries || []).forEach(code => ((holidays[code] || {}).list || []).forEach(h => {
+    if (h.date < today || h.date > until) return;
+    // merge the same holiday across countries ("Christmas" = "Christmas Day")
+    const norm = h.name.toLowerCase().replace(/\(.*?\)|'s|\bday\b|\bthe\b|[^a-z\u0D00-\u0D7F ]/g, ' ').replace(/\s+/g, ' ').trim();
+    const k = Object.keys(map).find(x => x.startsWith(h.date + '|') && (x.slice(11).includes(norm) || norm.includes(x.slice(11)))) || h.date + '|' + norm;
+    const e = (map[k] = map[k] || { date: h.date, name: h.name, codes: [] });
+    if (!e.codes.includes(code)) e.codes.push(code);
+    if (h.name.length < e.name.length) e.name = h.name;
+  }));
+  return Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
+}
+const ymdLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function renderDateLines() {
+  const d = new Date();
+  if (opts.mlCal) {
+    const m = malayalamDate(d);
+    $('mlDate').innerHTML = '';
+    $('mlDate').append(el('span', 'ml', m.month + ' ' + m.day + ', ' + m.year));
+  } else $('mlDate').textContent = '';
+  $('dayNum').textContent = opts.weekNo ? 'Day ' + dayOfYear(d) + ' · W' + isoWeek(d) : '';
+  $('dateRow2').style.display = opts.mlCal || opts.weekNo ? '' : 'none';
+  const box = $('hol'); box.innerHTML = '';
+  if (!(opts.countries || []).length) return;
+  const up = upcomingHolidays(), today = ymdLocal(d);
+  up.slice(0, opts.holCount || 2).forEach(h => {
+    const days = Math.round((new Date(h.date + 'T00:00') - new Date(today + 'T00:00')) / 864e5);
+    const when = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 7 ? DAYS[new Date(h.date + 'T00:00').getDay()] : new Date(h.date + 'T00:00').getDate() + ' ' + MONTHS[new Date(h.date + 'T00:00').getMonth()].slice(0, 3);
+    const r = el('div', 'holrow' + (days === 0 ? ' now' : ''));
+    r.append(el('span', 'hw', when), el('span', 'hn', h.name), el('span', 'hf', h.codes.map(flag).join(' ')));
+    box.appendChild(r);
+  });
+}
+function holidaySheet() {
+  openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Holidays'));
+    sh.appendChild(el('div', 'sub', 'Choose any countries. Today’s and the next holidays show under the date, with flags.'));
+    const o = el('div', 'opts'); sh.appendChild(o);
+    const sel = new Set(opts.countries || []);
+    const order = [...COUNTRIES].sort((a, b) => (sel.has(b.code) - sel.has(a.code)) || 0);
+    order.forEach(c => {
+      const r = opt(o, flag(c.code) + '  ' + c.name, sel.has(c.code) ? '✓' : '', () => {
+        sel.has(c.code) ? sel.delete(c.code) : sel.add(c.code);
+        opts.countries = [...sel]; saveAll(); r.querySelector('.v').textContent = sel.has(c.code) ? '✓' : ''; A.tick();
+        fetchHolidays(false); renderDateLines();
+      });
+      if (!r.querySelector('.v')) r.appendChild(el('span', 'v', ''));
+    });
+  });
+}
 
 /* ---------- weather (one quiet line) ---------- */
 function wxWord(c) { return c === 0 ? 'clear' : c <= 2 ? 'partly cloudy' : c === 3 ? 'cloudy' : c <= 48 ? 'fog' : c <= 57 ? 'drizzle' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'showers' : c <= 86 ? 'snow' : 'storm'; }
@@ -353,7 +490,7 @@ function renderFavs() {
     const a = appBy(p); if (!a) return;
     const r = el('div', 'fav');
     r.style.animationDelay = (i * 45) + 'ms';
-    if (opts.icons) r.appendChild(icon(a));
+    if (opts.icons !== 'off') r.appendChild(icon(a));
     r.appendChild(label(a));
     press(r, () => open(a), () => appSheet(a));
     box.appendChild(r);
@@ -382,7 +519,7 @@ function renderDrawer() {
     const f = firstChar(a);
     if (f !== cur) { cur = f; const s = el('div', 'sec', f); s.id = 'sec-' + f; list.appendChild(s); const l = el('span', '', f); l.dataset.k = f; scrub.appendChild(l); }
     const r = el('div', 'row');
-    if (opts.icons) r.appendChild(icon(a));
+    if (opts.icons !== 'off') r.appendChild(icon(a));
     r.appendChild(label(a));
     press(r, () => open(a), () => appSheet(a));
     list.appendChild(r);
@@ -510,7 +647,7 @@ function runSearch() {
   if (hits.length) {
     group('Apps');
     hits.forEach(({ a }) => {
-      const t = row(nameOf(a), hidden.includes(a.pkg) ? 'hidden' : '', () => open(a), opts.icons ? icon(a) : null);
+      const t = row(nameOf(a), hidden.includes(a.pkg) ? 'hidden' : '', () => open(a), opts.icons !== 'off' ? icon(a) : null);
       if (names[a.pkg]) t.appendChild(el('span', 'orig', a.label));
       t.parentNode.addEventListener('contextmenu', e => e.preventDefault());
     });
@@ -583,7 +720,12 @@ function settingsSheet() {
     opt(o, 'Text & spacing', { 0.88: 'small', 1: 'default', 1.14: 'large', 1.3: 'extra large' }[opts.textScale] + ' · ' + opts.density, later(sizeSheet));
     opt(o, 'English font', (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, () => { closeSheet(); setTimeout(enFontSheet, 300); });
     opt(o, 'Malayalam font', (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]).ml, () => { closeSheet(); setTimeout(mlFontSheet, 300); });
-    opt(o, 'App icons', opts.icons ? 'on' : 'off', () => { opts.icons = !opts.icons; closeSheet(); refresh(); settingsSheet(); });
+    const icm = ['off', 'themed', 'original'];
+    opt(o, 'App icons', opts.icons, () => { opts.icons = icm[(icm.indexOf(opts.icons) + 1) % 3]; closeSheet(); refresh(); settingsSheet(); });
+    if (opts.icons === 'themed') opt(o, 'Icon colour', opts.iconTint === 'accent' ? 'theme accent' : 'text colour', () => { opts.iconTint = opts.iconTint === 'accent' ? 'ink' : 'accent'; saveAll(); applyTheme(); closeSheet(); settingsSheet(); });
+    opt(o, 'Malayalam date', opts.mlCal ? 'on' : 'off', () => { opts.mlCal = !opts.mlCal; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
+    opt(o, 'Day & ISO week number', opts.weekNo ? 'on' : 'off', () => { opts.weekNo = !opts.weekNo; saveAll(); renderDateLines(); closeSheet(); settingsSheet(); });
+    opt(o, 'Holidays', (opts.countries || []).map(flag).join(' ') || 'none', later(holidaySheet));
     opt(o, '24-hour clock', opts.h24 ? 'on' : 'off', () => { opts.h24 = !opts.h24; saveAll(); tick(); closeSheet(); settingsSheet(); });
     opt(o, 'Weather under the date', opts.weather ? 'on' : 'off', () => { opts.weather = !opts.weather; saveAll(); weather(true); closeSheet(); settingsSheet(); });
     opt(o, 'Contacts in search', A.hasContacts() && A.hasContacts() !== 'false' ? 'on' : 'allow', () => { A.requestContacts(); closeSheet(); });
@@ -616,11 +758,11 @@ window.onBack = () => {
   if (document.body.classList.contains('drawer')) return closeDrawer();
 };
 window.onHome = () => { closeSheet(); closeSearch(); closeDrawer(); };
-window.onResume = () => { loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); };
+window.onResume = () => { loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false); };
 window.onContactsGranted = () => { if (document.body.classList.contains('searching')) runSearch(); A.toast('Contacts now appear in search'); };
 window.onThemeChanged = () => applyTheme();
 
-loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false);
+loadApps(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false);
 
 /* keep the page pinned: focusing inputs must never scroll the whole screen */
 const pin = () => { if (document.body.scrollTop || document.documentElement.scrollTop || window.scrollY) { document.body.scrollTop = 0; document.documentElement.scrollTop = 0; window.scrollTo(0, 0); } };
