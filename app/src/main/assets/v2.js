@@ -511,9 +511,9 @@ function defineBalancedFonts() {
   if (!refEN || !refML) return;
   let css = '';
   EN_FONTS.filter(f => !f.system).forEach(f => { const v = fontScale['EN-' + f.id]; if (!v) return; const adj = Math.max(0.82, Math.min(1.25, refEN / v));
-    f.w.forEach(w => { css += `@font-face{font-family:'EN-${f.id}';font-weight:${w};font-display:swap;src:url(fonts/en/${f.file}-latin-${w}-normal.woff2) format('woff2');size-adjust:${(adj * 100).toFixed(1)}%}\n`; }); });
+    f.w.forEach(w => { css += `@font-face{font-family:'EN-${f.id}';font-weight:${w};font-display:block;src:url(fonts/en/${f.file}-latin-${w}-normal.woff2) format('woff2');size-adjust:${(adj * 100).toFixed(1)}%}\n`; }); });
   ML_FONTS.forEach(f => { const v = fontScale['ML-' + f.id]; if (!v) return; const adj = Math.max(0.8, Math.min(1.3, refML / v));
-    css += `@font-face{font-family:'ML-${f.id}';font-weight:100 900;font-display:swap;src:url(fonts/ml/${f.files[0][0]}.woff2) format('woff2');unicode-range:${ML_RANGE};size-adjust:${(adj * 100).toFixed(1)}%}\n`; });
+    css += `@font-face{font-family:'ML-${f.id}';font-weight:100 900;font-display:block;src:url(fonts/ml/${f.files[0][0]}.woff2) format('woff2');unicode-range:${ML_RANGE};size-adjust:${(adj * 100).toFixed(1)}%}\n`; });
   let st = document.getElementById('balanced'); if (!st) { st = document.createElement('style'); st.id = 'balanced'; document.head.appendChild(st); }
   st.textContent = css;
 }
@@ -600,8 +600,13 @@ function applyCards() { document.body.classList.toggle('cards', opts.homeCards !
   clock.insertBefore(hero, top);
   [top, $('date'), $('dateRow2')].forEach(n => hero.append(n));
   applyCards();
-  document.body.classList.add('boot');
-  setTimeout(() => document.body.classList.remove('boot'), 1400);
+  // Cards rise in only the very first time Buddha starts after an install or update — never when Android restarts it in the background.
+  const ver = A.version ? String(A.version()) : '1';
+  if (store.get('bootSeen', '') !== ver) {
+    store.set('bootSeen', ver);
+    document.body.classList.add('boot');
+    setTimeout(() => document.body.classList.remove('boot'), 1400);
+  }
 })();
 
 /* ---------- v5: fluid home details — weather glyphs, screen-time ring ---------- */
@@ -675,11 +680,14 @@ renderClocks = function () {
   });
   $('clocks').dataset.done = clocksText;
 };
+let rollQuiet = 0;   // no roll animation just after coming back to Buddha: the time simply updates in place
+document.addEventListener('visibilitychange', () => { rollQuiet = Date.now() + 2500; });
+{ const _r = window.onResume; window.onResume = function () { rollQuiet = Date.now() + 2500; return _r && _r.apply(this, arguments); }; }
 (function rollTime() {
   const t = $('time'); let last = t.textContent;
   new MutationObserver(() => {
     if (t.textContent === last) return; last = t.textContent;
-    if (document.visibilityState !== 'visible' || !document.body.classList.contains('cards')) return;
+    if (document.visibilityState !== 'visible' || !document.body.classList.contains('cards') || Date.now() < rollQuiet) return;
     t.classList.remove('roll'); void t.offsetWidth; t.classList.add('roll');
   }).observe(t, { childList: true, characterData: true, subtree: true });
 })();

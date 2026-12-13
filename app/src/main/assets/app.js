@@ -141,11 +141,11 @@ const ML_RANGE = 'U+0D00-0D7F,U+200C-200D,U+25CC';
 (function defineFonts() {
   let css = '';
   EN_FONTS.filter(f => !f.system).forEach(f => f.w.forEach(w => {
-    css += `@font-face{font-family:'EN-${f.id}';font-weight:${w};font-display:swap;src:url(fonts/en/${f.file}-latin-${w}-normal.woff2) format('woff2')${f.size ? ';size-adjust:' + Math.round(f.size * 100) + '%' : ''}}\n`;
+    css += `@font-face{font-family:'EN-${f.id}';font-weight:${w};font-display:block;src:url(fonts/en/${f.file}-latin-${w}-normal.woff2) format('woff2')${f.size ? ';size-adjust:' + Math.round(f.size * 100) + '%' : ''}}\n`;
   }));
   ML_FONTS.forEach(f => f.files.forEach(([file, w], i) => {
     const range = f.files.length === 1 ? '100 900' : (i === 0 ? '100 599' : '600 900');
-    css += `@font-face{font-family:'ML-${f.id}';font-weight:${range};font-display:swap;src:url(fonts/ml/${file}.woff2) format('woff2');unicode-range:${ML_RANGE}}\n`;
+    css += `@font-face{font-family:'ML-${f.id}';font-weight:${range};font-display:block;src:url(fonts/ml/${file}.woff2) format('woff2');unicode-range:${ML_RANGE}}\n`;
   }));
   const st = document.createElement('style'); st.textContent = css; document.head.prepend(st);
 })();

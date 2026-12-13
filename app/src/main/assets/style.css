@@ -677,3 +677,18 @@ body.has-wall .app-inner.cardlist.two .gcols{background-image:linear-gradient(co
 .app-inner.two .row > span:not(.dot):not(.ph),body.fav2 .fav > span:not(.dot):not(.ph){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 body.fav2 .favs{column-gap:24px}
 body.fav2.cards .favs .fav{margin:0;padding-left:0;padding-right:0;line-height:1.25}
+/* icons hug the centre line: after the name on the left column, before it on the right */
+body.fav2 .favs > .fav-wrap:nth-child(odd):not(.folder.open) .fav > img,
+body.fav2 .favs > .fav-wrap:nth-child(odd):not(.folder.open) .fav > .ph,
+.app-inner.two .row.lc > img,.app-inner.two .row.lc > .ph,.app-inner.two .row.lc > .mi,body.fav2 .favs > .fav-wrap:nth-child(odd):not(.folder.open) .fav > .mi{order:2}
+.app-inner.two .row > span:not(.dot):not(.ph),body.fav2 .fav > span:not(.dot):not(.ph){overflow-wrap:break-word;word-break:normal;flex:0 1 auto;min-width:auto}
+.app-inner.two .row.lc > .logo,body.fav2 .favs > .fav-wrap:nth-child(odd):not(.folder.open) .fav > .logo{order:2}
+.app-inner.two .row > span:not(.dot):not(.ph),body.fav2 .fav > span:not(.dot):not(.ph){min-width:0}
+.app-inner.cardlist.two .gcols{padding-left:26px;padding-right:22px;column-gap:20px}
+.app-inner.cardlist.two .row:has(> img,> .ph,> .mi){font-size:calc(15.5px * var(--fs));gap:7px}
+body.fav2 .fav > span:not(.dot):not(.ph),.app-inner.two .row > span:not(.dot):not(.ph){word-break:keep-all}
+/* with icons on, the notification badge sits on the icon's corner so names keep their room */
+body.fav2 .fav,.app-inner.two .row{position:relative}
+body.fav2 .fav:has(> img,> .ph,> .mi,> .logo){font-size:calc(18px * var(--fs))}
+body.fav2 .favs > .fav-wrap:nth-child(even) .fav:has(> img,> .ph,> .mi) > .dot,.app-inner.two .row.rc:has(> img,> .ph,> .mi) > .dot{position:absolute;left:14px;top:calc(50% - 16px);transform:scale(.85)}
+body.fav2 .favs > .fav-wrap:nth-child(odd) .fav:has(> img,> .ph,> .mi) > .dot,.app-inner.two .row.lc:has(> img,> .ph,> .mi) > .dot{position:absolute;right:-6px;top:calc(50% - 16px);transform:scale(.85)}
