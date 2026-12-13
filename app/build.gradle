@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.ranjith.litelauncher'
+    namespace 'com.ranjith.stilla'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.ranjith.litelauncher'
+        applicationId 'com.ranjith.stilla'
         minSdk 31
         targetSdk 35
         // Each GitHub build gets a higher number, so a new APK installs over the old one.

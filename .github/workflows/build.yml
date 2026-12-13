@@ -27,12 +27,12 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk lite-launcher.apk
+        run: cp app/build/outputs/apk/release/app-release.apk stilla.apk
 
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Lite Launcher 1.${{ github.run_number }}
-          files: lite-launcher.apk
+          name: Stilla 1.${{ github.run_number }}
+          files: stilla.apk
           make_latest: true

@@ -1,0 +1,696 @@
+package com.ranjith.stilla;
+
+import android.Manifest;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.SearchManager;
+import android.appwidget.AppWidgetHost;
+import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProviderInfo;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.ContactsContract;
+import android.provider.Settings;
+import android.util.Base64;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.animation.PathInterpolator;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4;
+    private static final int HOST_ID = 0x5714;
+
+    private FrameLayout root;
+    private WebView web;
+    private ScrollView panel;
+    private LinearLayout widgetList;
+    private TextView editBtn;
+    private boolean panelOpen = false, editMode = false;
+    private boolean dark = false;
+    private AppWidgetHost host;
+    private AppWidgetManager awm;
+    private SharedPreferences prefs;
+    private int pendingId = -1;
+    private AppWidgetProviderInfo pendingInfo;
+    private final PathInterpolator ease = new PathInterpolator(0.22f, 0.9f, 0.24f, 1f);
+
+    // ------------------------------------------------------------------ setup
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("stilla", MODE_PRIVATE);
+        dark = "dark".equals(prefs.getString("theme", isSystemDark() ? "dark" : "light"));
+        awm = AppWidgetManager.getInstance(this);
+        host = new AppWidgetHost(getApplicationContext(), HOST_ID);
+
+        Window w = getWindow();
+        w.setDecorFitsSystemWindows(false);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+
+        root = new FrameLayout(this);
+        web = new WebView(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        buildPanel();
+        root.addView(panel, new FrameLayout.LayoutParams(-1, -1));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+            Insets ime = insets.getInsets(WindowInsets.Type.ime());
+            web.setPadding(0, 0, 0, 0);
+            ((FrameLayout.LayoutParams) web.getLayoutParams()).setMargins(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            web.requestLayout();
+            panel.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowUniversalAccessFromFileURLs(true);
+        s.setTextZoom(100);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new Bridge(), "Android");
+        web.loadUrl("file:///android_asset/index.html");
+
+        setContentView(root);
+        applyColors();
+        loadWidgets();
+
+        if (!prefs.getBoolean("askedLocation", false) && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean("askedLocation", true).apply();
+            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        try { host.startListening(); } catch (Exception ignored) { }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        try { host.stopListening(); } catch (Exception ignored) { }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        js("window.onResume && window.onResume()");
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (panelOpen) closePanel();
+        js("window.onHome && window.onHome()");
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (panelOpen) closePanel();
+        else js("window.onBack && window.onBack()");
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        js("window.onThemeChanged && window.onThemeChanged()");
+    }
+
+    private boolean isSystemDark() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void js(String code) {
+        if (web != null) web.post(() -> web.evaluateJavascript(code, null));
+    }
+
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private void start(Intent i) {
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        runOnUiThread(() -> {
+            try { startActivity(i); }
+            catch (Exception e) { Toast.makeText(this, "Couldn't open that", Toast.LENGTH_SHORT).show(); }
+        });
+    }
+
+    // ------------------------------------------------------------ colours
+
+    private int bg() { return dark ? 0xFF141619 : 0xFFF2F0EB; }
+    private int ink() { return dark ? 0xFFECE9E3 : 0xFF24272B; }
+    private int muted() { return dark ? 0xFF6F747B : 0xFF9A9C9C; }
+    private int surface() { return dark ? 0xFF1C1F23 : 0xFFFBFAF7; }
+
+    private void applyColors() {
+        getWindow().getDecorView().setBackgroundColor(bg());
+        root.setBackgroundColor(bg());
+        web.setBackgroundColor(bg());
+        panel.setBackgroundColor(bg());
+        int flags = dark ? 0 : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (getWindow().getInsetsController() != null) {
+            int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(flags == 0 ? 0 : mask, mask);
+        }
+        styleText(panel);
+        for (int i = 0; i < widgetList.getChildCount(); i++) {
+            View card = widgetList.getChildAt(i);
+            if (card instanceof FrameLayout) card.setBackground(cardBg());
+        }
+    }
+
+    private void styleText(View v) {
+        if (v instanceof TextView) {
+            Object tag = v.getTag();
+            ((TextView) v).setTextColor("muted".equals(tag) ? muted() : ink());
+        } else if (v instanceof ViewGroup && !(v instanceof AppWidgetHostView)) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) styleText(g.getChildAt(i));
+        }
+    }
+
+    private GradientDrawable cardBg() {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(surface());
+        d.setCornerRadius(dp(24));
+        return d;
+    }
+
+    // ------------------------------------------------------------ widget screen
+
+    private TextView text(String s, float sp, boolean isMuted, Typeface tf) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTypeface(tf);
+        t.setTag(isMuted ? "muted" : "ink");
+        return t;
+    }
+
+    private void buildPanel() {
+        panel = new ScrollView(this);
+        panel.setVerticalScrollBarEnabled(false);
+        panel.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        panel.setVisibility(View.GONE);
+        panel.setClipToPadding(false);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(22), dp(36), dp(22), dp(40));
+        panel.addView(col, new ScrollView.LayoutParams(-1, -2));
+
+        Typeface light = Typeface.create("sans-serif-light", Typeface.NORMAL);
+        Typeface reg = Typeface.create("sans-serif", Typeface.NORMAL);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.BOTTOM);
+        TextView title = text("Widgets", 34, false, light);
+        head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        editBtn = text("Edit", 15, true, reg);
+        editBtn.setPadding(dp(12), dp(12), dp(4), dp(8));
+        editBtn.setOnClickListener(v -> setEdit(!editMode));
+        head.addView(editBtn);
+        col.addView(head);
+
+        TextView sub = text("Swipe right or press back to return", 13, true, reg);
+        sub.setPadding(dp(2), dp(4), 0, dp(18));
+        col.addView(sub);
+
+        widgetList = new LinearLayout(this);
+        widgetList.setOrientation(LinearLayout.VERTICAL);
+        col.addView(widgetList, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView add = text("+  Add widget", 17, false, reg);
+        add.setGravity(Gravity.CENTER);
+        add.setPadding(0, dp(18), 0, dp(18));
+        GradientDrawable outline = new GradientDrawable();
+        outline.setCornerRadius(dp(24));
+        outline.setStroke(dp(1), 0x33888888);
+        add.setBackground(outline);
+        add.setOnClickListener(v -> pickWidget());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(6);
+        col.addView(add, lp);
+    }
+
+    private void openPanel() {
+        if (panelOpen) return;
+        panelOpen = true;
+        int wdt = root.getWidth();
+        panel.setTranslationX(wdt);
+        panel.setAlpha(1f);
+        panel.setVisibility(View.VISIBLE);
+        panel.animate().translationX(0).setDuration(420).setInterpolator(ease).setListener(null).start();
+        web.animate().translationX(-wdt * 0.22f).alpha(0.4f).setDuration(420).setInterpolator(ease).start();
+    }
+
+    private void closePanel() {
+        if (!panelOpen) return;
+        panelOpen = false;
+        setEdit(false);
+        panel.animate().translationX(root.getWidth()).setDuration(380).setInterpolator(ease)
+                .setListener(new AnimatorListenerAdapter() {
+                    @Override public void onAnimationEnd(Animator a) { if (!panelOpen) panel.setVisibility(View.GONE); }
+                }).start();
+        web.animate().translationX(0).alpha(1f).setDuration(380).setInterpolator(ease).start();
+    }
+
+    private float downX, downY;
+    private boolean swipeHandled;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (panelOpen && !editMode) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = e.getRawX(); downY = e.getRawY(); swipeHandled = false; break;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                    if (!swipeHandled && dx > dp(70) && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                        swipeHandled = true;
+                        MotionEvent cancel = MotionEvent.obtain(e);
+                        cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        super.dispatchTouchEvent(cancel);
+                        cancel.recycle();
+                        closePanel();
+                        return true;
+                    }
+                    break;
+            }
+            if (swipeHandled) return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private void setEdit(boolean on) {
+        editMode = on;
+        editBtn.setText(on ? "Done" : "Edit");
+        for (int i = 0; i < widgetList.getChildCount(); i++) {
+            View card = widgetList.getChildAt(i);
+            View bar = card.findViewWithTag("bar");
+            if (bar != null) bar.setVisibility(on ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private List<Integer> savedIds() {
+        List<Integer> out = new ArrayList<>();
+        for (String s : prefs.getString("widgets", "").split(",")) {
+            try { if (!s.isEmpty()) out.add(Integer.parseInt(s)); } catch (NumberFormatException ignored) { }
+        }
+        return out;
+    }
+
+    private void saveIds(List<Integer> ids) {
+        StringBuilder b = new StringBuilder();
+        for (int id : ids) { if (b.length() > 0) b.append(','); b.append(id); }
+        prefs.edit().putString("widgets", b.toString()).apply();
+    }
+
+    private void loadWidgets() {
+        widgetList.removeAllViews();
+        List<Integer> ids = savedIds(), keep = new ArrayList<>();
+        for (int id : ids) {
+            if (awm.getAppWidgetInfo(id) != null) { keep.add(id); addCard(id); }
+            else host.deleteAppWidgetId(id);
+        }
+        if (keep.size() != ids.size()) saveIds(keep);
+    }
+
+    private void pickWidget() {
+        final List<AppWidgetProviderInfo> all = new ArrayList<>(awm.getInstalledProviders());
+        final PackageManager pm = getPackageManager();
+        Collections.sort(all, (a, b) -> label(a, pm).compareToIgnoreCase(label(b, pm)));
+        String[] labels = new String[all.size()];
+        for (int i = 0; i < all.size(); i++) labels[i] = label(all.get(i), pm);
+        new AlertDialog.Builder(this, dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("Add widget")
+                .setItems(labels, (d, which) -> bindWidget(all.get(which)))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private String label(AppWidgetProviderInfo info, PackageManager pm) {
+        String app;
+        try { app = pm.getApplicationLabel(pm.getApplicationInfo(info.provider.getPackageName(), 0)).toString(); }
+        catch (Exception e) { app = info.provider.getPackageName(); }
+        String w = info.loadLabel(pm);
+        return app.equals(w) ? app : app + " — " + w;
+    }
+
+    private void bindWidget(AppWidgetProviderInfo info) {
+        int id = host.allocateAppWidgetId();
+        pendingId = id;
+        pendingInfo = info;
+        if (awm.bindAppWidgetIdIfAllowed(id, info.provider)) {
+            configureOrAdd(id, info);
+        } else {
+            Intent i = new Intent(AppWidgetManager.ACTION_APPWIDGET_BIND);
+            i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+            i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider);
+            startActivityForResult(i, REQ_BIND);
+        }
+    }
+
+    private void configureOrAdd(int id, AppWidgetProviderInfo info) {
+        if (info.configure != null) {
+            try {
+                pendingId = id;
+                host.startAppWidgetConfigureActivityForResult(this, id, 0, REQ_CONFIG, null);
+                return;
+            } catch (Exception ignored) { }
+        }
+        widgetAdded(id);
+    }
+
+    private void widgetAdded(int id) {
+        List<Integer> ids = savedIds();
+        if (!ids.contains(id)) ids.add(id);
+        saveIds(ids);
+        addCard(id);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_BIND) {
+            if (resultCode == RESULT_OK && pendingInfo != null) configureOrAdd(pendingId, pendingInfo);
+            else if (pendingId != -1) host.deleteAppWidgetId(pendingId);
+        } else if (requestCode == REQ_CONFIG) {
+            if (resultCode == RESULT_OK) widgetAdded(pendingId);
+            else if (pendingId != -1) host.deleteAppWidgetId(pendingId);
+        }
+    }
+
+    private void addCard(int id) {
+        AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
+        if (info == null) return;
+        int height = prefs.getInt("h_" + id, Math.max(info.minHeight, dp(120)));
+
+        FrameLayout card = new FrameLayout(this);
+        card.setBackground(cardBg());
+        card.setClipToOutline(true);
+        AppWidgetHostView v = host.createView(getApplicationContext(), id, info);
+        v.setPadding(dp(4), dp(4), dp(4), dp(4));
+        card.addView(v, new FrameLayout.LayoutParams(-1, height));
+
+        // edit bar: smaller · larger · remove
+        LinearLayout bar = new LinearLayout(this);
+        bar.setTag("bar");
+        bar.setGravity(Gravity.CENTER);
+        bar.setVisibility(editMode ? View.VISIBLE : View.GONE);
+        bar.setBackgroundColor(dark ? 0xE6141619 : 0xE6F2F0EB);
+        Typeface reg = Typeface.create("sans-serif", Typeface.NORMAL);
+        String[] acts = {"Smaller", "Larger", "Remove"};
+        for (String a : acts) {
+            TextView t = text(a, 15, false, reg);
+            t.setPadding(dp(18), dp(14), dp(18), dp(14));
+            if (a.equals("Remove")) t.setTextColor(0xFFB4655A);
+            t.setOnClickListener(x -> {
+                if (a.equals("Remove")) {
+                    List<Integer> ids = savedIds();
+                    ids.remove(Integer.valueOf(id));
+                    saveIds(ids);
+                    host.deleteAppWidgetId(id);
+                    widgetList.removeView(card);
+                } else {
+                    int h = v.getLayoutParams().height + (a.equals("Larger") ? dp(40) : -dp(40));
+                    h = Math.max(dp(60), Math.min(dp(640), h));
+                    v.getLayoutParams().height = h;
+                    v.requestLayout();
+                    prefs.edit().putInt("h_" + id, h).apply();
+                    sizeOptions(id, h);
+                }
+            });
+            bar.addView(t);
+        }
+        card.addView(bar, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(14);
+        widgetList.addView(card, lp);
+        card.setAlpha(0f);
+        card.animate().alpha(1f).setDuration(300).start();
+        root.post(() -> sizeOptions(id, height));
+    }
+
+    private void sizeOptions(int id, int heightPx) {
+        float d = getResources().getDisplayMetrics().density;
+        int wDp = Math.round((root.getWidth() - dp(44)) / d);
+        int hDp = Math.round(heightPx / d);
+        Bundle b = new Bundle();
+        b.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, wDp);
+        b.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, wDp);
+        b.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp);
+        b.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp);
+        try { awm.updateAppWidgetOptions(id, b); } catch (Exception ignored) { }
+    }
+
+    // ------------------------------------------------------------ permissions
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == REQ_CONTACTS && ok) js("window.onContactsGranted && window.onContactsGranted()");
+        if (requestCode == REQ_LOCATION && ok) js("window.onResume && window.onResume()");
+    }
+
+    // ------------------------------------------------------------ bridge
+
+    public class Bridge {
+
+        @JavascriptInterface
+        public String apps() {
+            JSONArray out = new JSONArray();
+            try {
+                PackageManager pm = getPackageManager();
+                Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+                Set<String> seen = new HashSet<>();
+                for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+                    String pkg = ri.activityInfo.packageName;
+                    if (pkg.equals(getPackageName()) || !seen.add(pkg)) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("label", String.valueOf(ri.loadLabel(pm)));
+                    o.put("pkg", pkg);
+                    out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public String icon(String pkg) {
+            try {
+                Drawable d = getPackageManager().getApplicationIcon(pkg);
+                int size = 96;
+                Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                Canvas c = new Canvas(bmp);
+                d.setBounds(0, 0, size, size);
+                d.draw(c);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, bos);
+                bmp.recycle();
+                return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void launch(String pkg) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i != null) start(i);
+        }
+
+        @JavascriptInterface
+        public void appInfo(String pkg) {
+            start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+        }
+
+        @JavascriptInterface
+        public void askClaude(String q) {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, q);
+            send.setPackage("com.anthropic.claude");
+            send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            runOnUiThread(() -> {
+                try { startActivity(send); }
+                catch (ActivityNotFoundException e) { openUrl("https://claude.ai/new?q=" + Uri.encode(q)); }
+            });
+        }
+
+        @JavascriptInterface
+        public void webSearch(String q) {
+            Intent i = new Intent(Intent.ACTION_WEB_SEARCH);
+            i.putExtra(SearchManager.QUERY, q);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            runOnUiThread(() -> {
+                try { startActivity(i); }
+                catch (ActivityNotFoundException e) { openUrl("https://www.google.com/search?q=" + Uri.encode(q)); }
+            });
+        }
+
+        @JavascriptInterface
+        public void openUrl(String url) {
+            start(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        }
+
+        @JavascriptInterface
+        public void toast(String t) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, t, Toast.LENGTH_SHORT).show());
+        }
+
+        @JavascriptInterface
+        public void copy(String t) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Stilla", t));
+            });
+        }
+
+        @JavascriptInterface
+        public boolean isDark() {
+            return isSystemDark();
+        }
+
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            runOnUiThread(() -> {
+                boolean d = "dark".equals(mode);
+                prefs.edit().putString("theme", mode).apply();
+                if (d != dark) { dark = d; applyColors(); }
+                else applyColors();
+            });
+        }
+
+        @JavascriptInterface
+        public void openWidgets() {
+            runOnUiThread(MainActivity.this::openPanel);
+        }
+
+        @JavascriptInterface
+        public void expandNotifications() {
+            runOnUiThread(() -> {
+                try {
+                    Object sbm = getSystemService("statusbar");
+                    Method m = Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel");
+                    m.invoke(sbm);
+                } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public String location() {
+            if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) return "";
+            try {
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                Location best = null;
+                for (String p : lm.getProviders(true)) {
+                    Location l = lm.getLastKnownLocation(p);
+                    if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+                }
+                if (best == null) return "";
+                JSONObject o = new JSONObject();
+                o.put("lat", best.getLatitude());
+                o.put("lon", best.getLongitude());
+                return o.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasContacts() {
+            return checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestContacts() {
+            runOnUiThread(() -> {
+                if (hasContacts()) toast("Contacts already appear in search");
+                else requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQ_CONTACTS);
+            });
+        }
+
+        @JavascriptInterface
+        public String contacts(String q) {
+            JSONArray out = new JSONArray();
+            if (!hasContacts() || q == null || q.trim().isEmpty()) return out.toString();
+            Uri uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(q.trim()));
+            String[] proj = {ContactsContract.Contacts._ID, ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY};
+            try (Cursor c = getContentResolver().query(uri, proj, null, null, null)) {
+                while (c != null && c.moveToNext() && out.length() < 5) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", c.getString(2));
+                    o.put("uri", ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1)).toString());
+                    out.put(o);
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void openContact(String uri) {
+            start(new Intent(Intent.ACTION_VIEW, Uri.parse(uri)));
+        }
+    }
+}
