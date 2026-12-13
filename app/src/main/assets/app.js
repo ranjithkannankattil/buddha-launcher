@@ -178,7 +178,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     if (!on) return; on = false;
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, fast = Date.now() - t0 < 600;
     if (!fast) return;
-    if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.4) A.openWidgets();
+    if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) A.openWidgets();
     else if (dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.4) openDrawer();
     else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
   }, { passive: true });
@@ -299,7 +299,7 @@ function settingsSheet() {
   if (document.body.classList.contains('sheet-open')) return;
   openSheet(sh => {
     sh.appendChild(el('h3', '', 'Stilla'));
-    sh.appendChild(el('div', 'sub', 'Swipe up for all apps · left for widgets · down for notifications'));
+    sh.appendChild(el('div', 'sub', 'Swipe up for all apps · right for widgets · down for notifications'));
     const o = el('div', 'opts'); sh.appendChild(o);
     const themes = ['auto', 'light', 'dark'];
     opt(o, 'Theme', opts.theme, () => { opts.theme = themes[(themes.indexOf(opts.theme) + 1) % 3]; saveAll(); applyTheme(); closeSheet(); settingsSheet(); });

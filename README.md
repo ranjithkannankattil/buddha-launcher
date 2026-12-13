@@ -4,7 +4,7 @@ A quiet, Niagara-style Android launcher.
 
 - **Home:** clock, date, one line of weather, and a short list of favourite apps.
 - **Swipe up:** all apps A–Z, with a letter scrubber on the right edge.
-- **Swipe left:** a widgets screen for real Android widgets (Edit → smaller / larger / remove). Swipe right or press back to return.
+- **Swipe right:** a widgets screen for real Android widgets (Edit → smaller / larger / remove). Swipe left or press back to return.
 - **Swipe down:** notifications.
 - **Long-press an app:** rename it in any language (Malayalam shows in Manjari), add or remove it from home, move it up, hide it, or open app info.
 - **Long-press empty space:** settings (theme, icons, 24-hour clock, weather, contacts in search, hidden apps, backup).

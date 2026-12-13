@@ -270,7 +270,7 @@ public class MainActivity extends Activity {
         head.addView(editBtn);
         col.addView(head);
 
-        TextView sub = text("Swipe right or press back to return", 13, true, reg);
+        TextView sub = text("Swipe left or press back to return", 13, true, reg);
         sub.setPadding(dp(2), dp(4), 0, dp(18));
         col.addView(sub);
 
@@ -295,18 +295,18 @@ public class MainActivity extends Activity {
         if (panelOpen) return;
         panelOpen = true;
         int wdt = root.getWidth();
-        panel.setTranslationX(wdt);
+        panel.setTranslationX(-wdt);
         panel.setAlpha(1f);
         panel.setVisibility(View.VISIBLE);
         panel.animate().translationX(0).setDuration(420).setInterpolator(ease).setListener(null).start();
-        web.animate().translationX(-wdt * 0.22f).alpha(0.4f).setDuration(420).setInterpolator(ease).start();
+        web.animate().translationX(wdt * 0.22f).alpha(0.4f).setDuration(420).setInterpolator(ease).start();
     }
 
     private void closePanel() {
         if (!panelOpen) return;
         panelOpen = false;
         setEdit(false);
-        panel.animate().translationX(root.getWidth()).setDuration(380).setInterpolator(ease)
+        panel.animate().translationX(-root.getWidth()).setDuration(380).setInterpolator(ease)
                 .setListener(new AnimatorListenerAdapter() {
                     @Override public void onAnimationEnd(Animator a) { if (!panelOpen) panel.setVisibility(View.GONE); }
                 }).start();
@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
                     downX = e.getRawX(); downY = e.getRawY(); swipeHandled = false; break;
                 case MotionEvent.ACTION_MOVE:
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
-                    if (!swipeHandled && dx > dp(70) && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                    if (!swipeHandled && dx < -dp(70) && Math.abs(dx) > Math.abs(dy) * 1.5f) {
                         swipeHandled = true;
                         MotionEvent cancel = MotionEvent.obtain(e);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);
