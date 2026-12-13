@@ -10,7 +10,7 @@ const A = window.Android || {
   location: () => '', isDark: () => false, setTheme: () => {},
   hasContacts: () => false, requestContacts: () => {}, contacts: () => '[]', openContact: () => {},
   openWidgets: () => console.log('widgets'), tick: () => {}, haptic: () => {}, pickImage: () => console.log('pick'), removeImage: () => {}, pickImages: () => console.log('picks'),
-  notifAccess: () => true, requestNotifAccess: () => {}, openNotification: () => false,
+  features: () => JSON.stringify({ notif: true, usage: true }), notifAccess: () => true, requestNotifAccess: () => {}, openNotification: () => false,
   notifications: () => JSON.stringify({ 'com.whatsapp': { count: 3, items: [{ title: 'Sruthi', text: 'Reached Swansea, call when free', when: Date.now() - 6e5, key: 'a' }, { title: 'Family', text: 'Amma: photos from the temple', when: Date.now() - 36e5, key: 'b' }] }, 'com.google.android.gm': { count: 1, items: [{ title: 'Rovuma LNG', text: 'MoC-118 approved', when: Date.now() - 9e5, key: 'c' }] } }),
   media: () => JSON.stringify({ title: 'Pavizha Mazha', artist: 'Radio Velvet · Club FM', pkg: 'com.ranjithkb.radio', playing: true }), mediaAction: a => console.log('media', a),
   shortcuts: p => JSON.stringify(p === 'com.whatsapp' ? [{ id: 's1', label: 'Sruthi' }, { id: 's2', label: 'Family' }, { id: 'cam', label: 'Camera' }] : p === 'com.google.android.apps.maps' ? [{ id: 'home', label: 'Home' }, { id: 'work', label: 'Work' }] : []), startShortcut: (p, i) => console.log('shortcut', p, i),
@@ -72,6 +72,7 @@ function loadApps() {
   Object.values(folders).forEach(f => { f.apps = f.apps.filter(p => pk.has(p)); });
 }
 const appBy = pkg => apps.find(a => a.pkg === pkg);
+const FEAT = Object.assign({ notif: true, usage: true }, A.features ? J(A.features(), {}) : {});
 
 /* ---------- long press ---------- */
 function press(node, onTap, onLong) {
@@ -1227,12 +1228,12 @@ function settingsSheet() {
     opt(o, '24-hour clock', opts.h24 ? 'on' : 'off', () => { opts.h24 = !opts.h24; saveAll(); tick(); closeSheet(); settingsSheet(); });
     opt(o, 'Weather under the date', opts.weather ? 'on' : 'off', () => { opts.weather = !opts.weather; saveAll(); weather(true); closeSheet(); settingsSheet(); });
     const na = A.notifAccess();
-    opt(o, 'Notifications on home', na ? (opts.notifDots ? 'on' : 'off') : 'allow', () => { if (!na) { closeSheet(); A.requestNotifAccess(); return; } opts.notifDots = !opts.notifDots; saveAll(); loadNotifs(); favKey = ''; renderFavs(); closeSheet(); settingsSheet(); });
-    opt(o, 'Now playing line', na ? (opts.media ? 'on' : 'off') : 'allow', () => { if (!na) { closeSheet(); A.requestNotifAccess(); return; } opts.media = !opts.media; saveAll(); mediaKey = ''; renderMedia(); closeSheet(); settingsSheet(); });
+    if (FEAT.notif) opt(o, 'Notifications on home', na ? (opts.notifDots ? 'on' : 'off') : 'allow', () => { if (!na) { closeSheet(); A.requestNotifAccess(); return; } opts.notifDots = !opts.notifDots; saveAll(); loadNotifs(); favKey = ''; renderFavs(); closeSheet(); settingsSheet(); });
+    if (FEAT.notif) opt(o, 'Now playing line', na ? (opts.media ? 'on' : 'off') : 'allow', () => { if (!na) { closeSheet(); A.requestNotifAccess(); return; } opts.media = !opts.media; saveAll(); mediaKey = ''; renderMedia(); closeSheet(); settingsSheet(); });
     opt(o, 'World clocks', opts.clocks.map(c => c.split('|')[1]).join(', ') || 'none', later(clocksSheet));
     opt(o, 'Focus', opts.focus.on ? opts.focus.from + '–' + opts.focus.to + ' · ' + opts.focus.apps.length + ' apps' : 'off', later(focusSheet));
     const ua = A.usageAccess();
-    opt(o, 'Screen time today', ua ? (opts.screenTime ? 'on' : 'off') : 'allow', () => { if (!ua) { closeSheet(); A.requestUsageAccess(); return; } opts.screenTime = !opts.screenTime; saveAll(); stText = 'x'; renderScreenTime(); closeSheet(); settingsSheet(); });
+    if (FEAT.usage) opt(o, 'Screen time today', ua ? (opts.screenTime ? 'on' : 'off') : 'allow', () => { if (!ua) { closeSheet(); A.requestUsageAccess(); return; } opts.screenTime = !opts.screenTime; saveAll(); stText = 'x'; renderScreenTime(); closeSheet(); settingsSheet(); });
     opt(o, 'Currencies in search', opts.currencies.join(' · '), later(currencySheet));
     opt(o, 'Contacts in search', A.hasContacts() && A.hasContacts() !== 'false' ? 'on' : 'allow', () => { A.requestContacts(); closeSheet(); });
     if (hidden.length) opt(o, 'Hidden apps', hidden.length, () => { closeSheet(); setTimeout(hiddenSheet, 300); });

@@ -24,7 +24,7 @@ jobs:
           gradle-version: 8.14.3
 
       - name: Build APK and Play bundle
-        run: set -o pipefail; gradle assembleRelease bundleRelease --no-daemon 2>&1 | tee build.log
+        run: set -o pipefail; gradle assembleFullRelease assembleLiteRelease bundleFullRelease --no-daemon 2>&1 | tee build.log
 
       - name: Save the build log on failure (branch ci-log)
         if: failure()
@@ -35,8 +35,9 @@ jobs:
 
       - name: Collect files
         run: |
-          cp app/build/outputs/apk/release/app-release.apk stilla.apk
-          cp app/build/outputs/bundle/release/app-release.aab stilla.aab
+          cp app/build/outputs/apk/full/release/app-full-release.apk stilla.apk
+          cp app/build/outputs/apk/lite/release/app-lite-release.apk stilla-lite.apk
+          cp app/build/outputs/bundle/fullRelease/app-full-release.aab stilla.aab
 
       - name: Hand the Play bundle over (branch play-upload)
         run: |
@@ -52,5 +53,6 @@ jobs:
           name: Stilla 1.${{ github.run_number }}
           files: |
             stilla.apk
+            stilla-lite.apk
             stilla.aab
           make_latest: true

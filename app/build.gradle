@@ -32,6 +32,13 @@ android {
         }
     }
 
+    // full: everything (Play / install with Play Protect paused) · lite: no notification or usage access (installs from a file)
+    flavorDimensions 'kind'
+    productFlavors {
+        full { dimension 'kind' }
+        lite { dimension 'kind'; versionNameSuffix '-lite' }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

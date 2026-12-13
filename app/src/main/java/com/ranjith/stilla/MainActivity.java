@@ -800,6 +800,23 @@ public class MainActivity extends Activity {
         }
 
         // ---------- notifications & media ----------
+        /** Which optional parts this build has (the lite build leaves out notification and usage access). */
+        @JavascriptInterface
+        public String features() {
+            JSONObject o = new JSONObject();
+            try {
+                boolean notif;
+                try { getPackageManager().getServiceInfo(new android.content.ComponentName(MainActivity.this, NotificationWatcher.class), 0); notif = true; }
+                catch (Exception e) { notif = false; }
+                boolean usage = false;
+                String[] req = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+                if (req != null) for (String r : req) if ("android.permission.PACKAGE_USAGE_STATS".equals(r)) usage = true;
+                o.put("notif", notif);
+                o.put("usage", usage);
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
+
         @JavascriptInterface
         public boolean notifAccess() {
             android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
