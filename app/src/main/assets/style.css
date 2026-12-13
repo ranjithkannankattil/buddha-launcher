@@ -495,3 +495,11 @@ body.away-r #home{transform:translateX(22%);opacity:0;pointer-events:none}
 .sp-row > .ic.chev{width:20px;height:20px;flex:0 0 20px;padding:0;background:none;border-radius:0;color:var(--label)}
 .sp-row > .ic[data-k=ml]{padding:6px}
 .logo .leaf{fill:currentColor;stroke:none;transform:none}
+/* v3.1: calmer type sizes */
+.sp-title{font-size:19px}.sp-name{font-size:34px}.sp-sech{font-size:13px}
+.sp-t{font-size:15px}.sp-v{font-size:12.5px}
+.rgroup,.fgroup{font-size:12.5px}.results .rgroup{font-size:12.5px}
+.lp-name{font-size:24px}.lp-label{font-size:12.5px}.lp-card{font-size:11.5px}.lp-card em{font-size:10px}
+.left-head{font-size:30px}.wt{font-size:14px}.dpos{font-size:12.5px}
+.drawer-head{font-size:30px}.drawer-head .muted{font-size:13.5px}.sec{font-size:12.5px}.row .tag{font-size:11px}
+.time{font-size:calc(68px * var(--fs))}.fav{font-size:calc(23px * var(--fs))}.fav.kid{font-size:calc(18px * var(--fs))}
