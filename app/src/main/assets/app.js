@@ -618,11 +618,32 @@ async function weather(force) {
 /* ---------- home favourites ---------- */
 let favKey = '', firstPaint = true, rowSwiped = false;
 const openFolders = new Set();
+let favBase = '';
 function renderFavs() {
   // Coming back to home must not repaint: rebuild only when something shown actually changed.
   const focusNow = focusActive();
   const key = JSON.stringify([favs, folders, favs.map(p => names[p] || ''), opts.icons, opts.iconTint, apps.length, opts.notifDots && dotCounts(), opts.swipe, focusNow && opts.focus.apps, [...openFolders]]);
   if (key === favKey) return;
+  // Only notification counts changed (typical when coming back from an app): update the dots in place, no rebuild, no flicker.
+  const base = JSON.stringify([favs, folders, favs.map(p => names[p] || ''), opts.icons, opts.iconTint, apps.length, opts.swipe, focusNow && opts.focus.apps, [...openFolders]]);
+  if (base === favBase && $('favs').firstChild) {
+    favKey = key;
+    $('favs').querySelectorAll('.fav[data-pkg]').forEach(r => {
+      const n = opts.notifDots && notifs[r.dataset.pkg], d = r.querySelector(':scope > .dot');
+      if (!n) { if (d) d.remove(); return; }
+      const txt = n.count > 1 ? String(n.count) : '';
+      if (d) { if (d.textContent !== txt) d.textContent = txt; } else r.appendChild(el('span', 'dot', txt));
+    });
+    $('favs').querySelectorAll('.fav[data-folder]').forEach(r => {
+      const f = folders[r.dataset.folder]; if (!f) return;
+      const unread = f.apps.reduce((t, p) => t + ((opts.notifDots && notifs[p]) ? notifs[p].count : 0), 0), d = r.querySelector(':scope > .dot');
+      if (!unread) { if (d) d.remove(); return; }
+      const txt = unread > 1 ? String(unread) : '';
+      if (d) d.textContent = txt; else r.insertBefore(el('span', 'dot', txt), r.querySelector('.chev'));
+    });
+    return;
+  }
+  favBase = base;
   favKey = key;
   const box = $('favs'); box.innerHTML = '';
   box.classList.toggle('intro', firstPaint); firstPaint = false;
@@ -637,7 +658,7 @@ function renderFavs() {
 function dotCounts() { const o = {}; Object.keys(notifs).forEach(k => o[k] = notifs[k].count); return o; }
 function appRow(a, cls, i) {
   const wrap = el('div', 'fav-wrap');
-  const r = el('div', cls);
+  const r = el('div', cls); r.dataset.pkg = a.pkg;
   if (i != null && $('favs').classList.contains('intro')) r.style.animationDelay = (i * 45) + 'ms';
   if (opts.icons !== 'off') r.appendChild(icon(a));
   r.appendChild(label(a));
@@ -651,7 +672,7 @@ function appRow(a, cls, i) {
 }
 function folderRow(id, f, i) {
   const wrap = el('div', 'fav-wrap folder' + (openFolders.has(id) ? ' open' : ''));
-  const r = el('div', 'fav');
+  const r = el('div', 'fav'); r.dataset.folder = id;
   if ($('favs').classList.contains('intro')) r.style.animationDelay = (i * 45) + 'ms';
   if (opts.icons !== 'off') r.appendChild(el('span', 'ph fold', '▦'));
   r.appendChild(el('span', isML(f.name) ? 'ml' : '', f.name));

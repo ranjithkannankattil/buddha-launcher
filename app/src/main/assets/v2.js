@@ -741,9 +741,10 @@ function tightenNames(root) {
   });
 }
 {
-  const _rf = renderFavs; renderFavs = function () { const out = _rf.apply(this, arguments); requestAnimationFrame(() => tightenNames($('favs'))); return out; };
-  const _rd = renderDrawer; renderDrawer = function () { const out = _rd.apply(this, arguments); requestAnimationFrame(() => tightenNames($('appList'))); return out; };
-  const _od = openDrawer; openDrawer = function () { const out = _od.apply(this, arguments); requestAnimationFrame(() => tightenNames($('appList'))); return out; };
+  // Tighten in the same task as the rebuild (no frame is ever painted with loose names), and only when the list was actually rebuilt.
+  const _rf = renderFavs; renderFavs = function () { const k = favKey, out = _rf.apply(this, arguments); if (favKey !== k) tightenNames($('favs')); return out; };
+  const _rd = renderDrawer; renderDrawer = function () { const k = drawerKey, out = _rd.apply(this, arguments); if (drawerKey !== k) { delete $('appList').dataset.tight; if (document.body.classList.contains('drawer')) { tightenNames($('appList')); $('appList').dataset.tight = '1'; } } return out; };
+  const _od = openDrawer; openDrawer = function () { const out = _od.apply(this, arguments); if (!$('appList').dataset.tight) { tightenNames($('appList')); $('appList').dataset.tight = '1'; } return out; };
   document.fonts && document.fonts.ready.then(() => { tightenNames($('favs')); tightenNames($('appList')); });
   window.addEventListener('resize', () => { tightenNames($('favs')); tightenNames($('appList')); });
 }
