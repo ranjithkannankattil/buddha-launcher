@@ -591,35 +591,93 @@ function firstRunOffer() {
   }), 900);
 }
 
-/* a side screen follows the finger back towards home; sign = the direction that closes it (-1 = to the left) */
-function sideDrag(S, sign, close) {
-  let x0 = 0, y0 = 0, t0 = 0, lock = null;
+/* Side screens. Towards home: home comes back with the finger. The other way: carry on round to the other side screen
+   (Home → News → Widgets → Home, in a loop). sign = the direction that goes home (-1 = to the left). */
+function sideDrag(S, sign, close, O, openO, oSide) {
+  let x0 = 0, y0 = 0, t0 = 0, lock = null, way = 0, lx = 0, lt = 0, v = 0;
   const h = $('home');
-  S.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); lock = null; }, { passive: true });
+  const freeze = (...els) => els.forEach(x => { x.style.transition = 'none'; });
+  S.addEventListener('touchstart', e => { x0 = lx = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = lt = Date.now(); lock = null; v = 0; }, { passive: true });
   S.addEventListener('touchmove', e => {
-    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
-    if (!lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = Math.abs(dx) > Math.abs(dy) * 1.2 && Math.sign(dx) === sign ? 'h' : 'x'; if (lock === 'h') { S.style.transition = 'none'; h.style.transition = 'none'; } }
+    const cx = e.touches[0].clientX, dx = cx - x0, dy = e.touches[0].clientY - y0, now = Date.now();
+    if (now > lt) v = 0.6 * v + 0.4 * (cx - lx) / (now - lt); lx = cx; lt = now;
+    if (!lock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.2) { lock = 'x'; return; }
+      way = Math.sign(dx);
+      if (way !== sign && (!O || (O === $('right') && opts.newsOn === false))) { lock = 'x'; return; }
+      lock = 'h'; freeze(S, h); if (way !== sign) { freeze(O); oSide(); }
+    }
     if (lock !== 'h') return;
-    const W = innerWidth, x = sign < 0 ? Math.min(0, dx) : Math.max(0, dx);
+    const W = innerWidth, x = way < 0 ? Math.min(0, dx) : Math.max(0, dx);
     S.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
-    h.style.transform = 'translateX(' + (x - sign * W).toFixed(1) + 'px)';
+    if (way === sign) h.style.transform = 'translateX(' + (x - sign * W).toFixed(1) + 'px)';
+    else O.style.transform = 'translateX(' + (x - way * W).toFixed(1) + 'px)';
   }, { passive: true });
   const end = e => {
     if (lock !== 'h') return; lock = null;
-    const dx = ((e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : x0) - x0, ms = Math.max(1, Date.now() - t0);
-    const go = Math.abs(dx) > innerWidth * 0.25 || (Math.abs(dx) > 24 && Math.abs(dx) / ms > 0.3);
-    S.style.transition = ''; S.style.transform = ''; h.style.transition = ''; h.style.transform = '';
-    if (go) close();
+    const dx = ((e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : lx) - x0;
+    const go = Math.abs(dx) > innerWidth * 0.25 || (Math.abs(dx) > 24 && Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(dx));
+    const W = innerWidth;
+    if (way === sign) {
+      S.style.transition = ''; S.style.transform = ''; h.style.transition = ''; h.style.transform = '';
+      if (go) close();
+      return;
+    }
+    // the other way round
+    S.style.transition = ''; O.style.transition = '';
+    if (go) {
+      S.style.transform = 'translateX(' + (way * W) + 'px)';            // current screen leaves on the finger's side
+      O.style.transform = '';
+      h.style.transition = 'none';                                       // home jumps (off screen) to its new side without crossing
+      openO();
+      void h.offsetWidth; requestAnimationFrame(() => { h.style.transition = ''; });
+      setTimeout(() => { S.style.transition = 'none'; S.style.transform = ''; void S.offsetWidth; S.style.transition = ''; }, 480);
+    } else {
+      S.style.transform = ''; O.style.transform = 'translateX(' + (-way * W) + 'px)';
+      setTimeout(() => { O.style.transition = 'none'; O.style.transform = ''; void O.offsetWidth; O.style.transition = ''; }, 480);
+    }
   };
   S.addEventListener('touchend', end, { passive: true });
   S.addEventListener('touchcancel', end, { passive: true });
 }
+/* All apps: swipe left-to-right to slide back to home (home comes in from the left) */
+(() => {
+  const D = $('drawer'), h = $('home'); let x0 = 0, y0 = 0, lock = null, lx = 0, lt = 0, v = 0;
+  D.addEventListener('touchstart', e => { x0 = lx = e.touches[0].clientX; y0 = e.touches[0].clientY; lt = Date.now(); lock = null; v = 0; drawerSideways = false;
+    if (e.target.closest && e.target.closest('#scrub')) lock = 'x'; }, { passive: true });
+  D.addEventListener('touchmove', e => {
+    const cx = e.touches[0].clientX, dx = cx - x0, dy = e.touches[0].clientY - y0, now = Date.now();
+    if (now > lt) v = 0.6 * v + 0.4 * (cx - lx) / (now - lt); lx = cx; lt = now;
+    if (!lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = dx > 0 && dx > Math.abs(dy) * 1.2 ? 'h' : 'x';
+      if (lock === 'h') { drawerSideways = true; D.style.transition = 'none'; h.style.transition = 'none'; } }
+    if (lock !== 'h') return;
+    const x = Math.max(0, dx);
+    D.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
+    h.style.transform = 'translateX(' + (x - innerWidth).toFixed(1) + 'px)';
+  }, { passive: true });
+  const end = e => {
+    if (lock !== 'h') { drawerSideways = false; return; } lock = null;
+    const dx = ((e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : lx) - x0;
+    const go = dx > innerWidth * 0.25 || (dx > 24 && v > 0.3);
+    D.style.transition = ''; h.style.transition = '';
+    if (go) {
+      D.style.transform = 'translateX(' + innerWidth + 'px)'; h.style.transform = '';
+      closeDrawer();
+      setTimeout(() => { D.style.transition = 'none'; D.style.transform = ''; void D.offsetWidth; D.style.transition = ''; }, 480);
+    } else { D.style.transform = ''; h.style.transform = 'translateX(' + (-innerWidth) + 'px)'; setTimeout(() => { h.style.transition = 'none'; h.style.transform = ''; void h.offsetWidth; h.style.transition = ''; }, 460); }
+    setTimeout(() => { drawerSideways = false; }, 0);
+  };
+  D.addEventListener('touchend', end, { passive: true });
+  D.addEventListener('touchcancel', end, { passive: true });
+})();
 /* ---------- wiring ---------- */
 (() => {
   // left screen: swipe left (or back) closes it
   let x0 = 0, y0 = 0;
   const L = $('left');
-  sideDrag(L, -1, closeLeft);
+  sideDrag(L, -1, closeLeft, $('right'), () => { document.body.classList.remove('left-open', 'away-r'); document.body.classList.add('right-open', 'away-l'); loadNews(false); },
+    () => { $('right').style.transform = 'translateX(' + (-innerWidth) + 'px)'; loadNews(false); });
   // settings pages: swipe right goes back
   const S = $('settings');
   S.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -908,7 +966,8 @@ function newsPage(body, t) {
   $('newsTune').appendChild(ico('tune')); $('newsRef').appendChild(ico('refresh'));
   $('newsTune').onclick = () => { newsReturn = true; pushPage(newsPage); };
   $('newsRef').onclick = () => { loadNews(true); A.tick && A.tick(); };
-  sideDrag($('right'), 1, closeRight);
+  sideDrag($('right'), 1, closeRight, $('left'), () => { document.body.classList.remove('right-open', 'away-l'); document.body.classList.add('left-open', 'away-r'); renderLeft(); },
+    () => { $('left').style.transform = 'translateX(' + innerWidth + 'px)'; renderLeft(); });
 })();
 
 /* All apps: if the list ever comes to rest a few pixels short of the top, settle it at the top */

@@ -686,7 +686,7 @@ function folderRow(id, f, i) {
   return wrap;
 }
 /* horizontal swipe on an app name: right = notification preview, left = the app's chosen shortcut */
-let pageSwipe = false;   // set by the home gesture when a sideways swipe on a row should move the page instead
+let pageSwipe = false, drawerSideways = false;   // set by the home gesture when a sideways swipe on a row should move the page instead
 function swipeRow(r, onRight, onLeft) {
   let x0 = 0, y0 = 0, dx = 0, horiz = false;
   r.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = false; r.style.transition = 'none'; }, { passive: true });
@@ -1043,13 +1043,15 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
 (() => {
   const L = $('appList'); let y0 = null, edge = 0, pull = 0, t0 = 0, t1 = 0;
   const inner = () => L.firstChild;
+  let xs = 0;
   L.addEventListener('touchstart', e => {
-    y0 = e.touches[0].clientY; pull = 0; t0 = Date.now();
+    y0 = e.touches[0].clientY; xs = e.touches[0].clientX; pull = 0; t0 = Date.now();
     edge = L.scrollTop <= 0 ? 1 : (L.scrollTop + L.clientHeight >= L.scrollHeight - 1 ? -1 : 0);
     const i = inner(); if (i) i.classList.remove('bounce');
   }, { passive: true });
   L.addEventListener('touchmove', e => {
-    if (y0 == null) return;
+    if (y0 == null || drawerSideways) return;
+    if (Math.abs(e.touches[0].clientX - xs) > Math.abs(e.touches[0].clientY - y0) * 1.2 && Math.abs(e.touches[0].clientX - xs) > 10 && !pull) return;   // sideways: not a pull-down
     if (!edge && L.scrollTop <= 0 && e.touches[0].clientY > y0) { edge = 1; y0 = e.touches[0].clientY; t0 = Date.now(); }   // reached the top mid-gesture: keep pulling to close
     if (!edge) return;
     const dy = e.touches[0].clientY - y0;
