@@ -1,5 +1,6 @@
 /* Stilla — a quiet launcher. Native calls go through window.Android (MainActivity.java). */
 'use strict';
+window.__freshInstall = localStorage.getItem('stilla.opts') === null && localStorage.getItem('stilla.favs') === null;
 
 const MOCK_APPS = [['Phone','com.google.android.dialer'],['Messages','com.google.android.apps.messaging'],['Chrome','com.android.chrome'],['Camera','com.google.android.GoogleCamera'],['WhatsApp','com.whatsapp'],['Gmail','com.google.android.gm'],['Maps','com.google.android.apps.maps'],['Claude','com.anthropic.claude'],['Spotify','com.spotify.music'],['Settings','com.android.settings'],['Photos','com.google.android.apps.photos'],['Calendar','com.google.android.calendar'],['Clock','com.google.android.deskclock'],['Files','com.google.android.apps.nbu.files'],['Hevy','com.hevy'],['Garmin Connect','com.garmin.android.apps.connectmobile'],['YouTube','com.google.android.youtube'],['Kindle','com.amazon.kindle'],['Uber','com.ubercab'],['Revolut','com.revolut.revolut'],['Notion','notion.id'],['Obsidian','md.obsidian'],['Duolingo','com.duolingo'],['Instagram','com.instagram.android']];
 const A = window.Android || {
@@ -538,7 +539,7 @@ function renderDateLines() {
       const nl = naalOfDay(d);
       const t = el('span', 'naal'); t.append(el('span', 'ml', nl.name));
       $('mlDate').append(el('span', 'sep', ' · '), t);
-      $('mlDate').onclick = () => A.toast(nl.name + ' until ' + nl.ends.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+      $('mlDate').onclick = () => A.toast('നക്ഷത്രം: ' + nl.name + ' · until ' + nl.ends.toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
     }
   } else $('mlDate').textContent = '';
   $('dayNum').textContent = opts.weekNo ? 'W' + isoWeek(d) + ' · Day ' + dayOfYear(d) : '';
@@ -575,19 +576,21 @@ function holidaySheet() {
 /* ---------- weather (one quiet line) ---------- */
 function wxWord(c) { return c === 0 ? 'clear' : c <= 2 ? 'partly cloudy' : c === 3 ? 'cloudy' : c <= 48 ? 'fog' : c <= 57 ? 'drizzle' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'showers' : c <= 86 ? 'snow' : 'storm'; }
 function renderWx(text) {
-  const [t, w] = text.includes('|') ? text.split('|') : [text.split(' ')[0], text.split(' ').slice(1).join(' ')];
+  const [t, w, c0] = text.includes('|') ? text.split('|') : [text.split(' ')[0], text.split(' ').slice(1).join(' ')];
+  const c = (opts.wxCity && opts.wxCity.name) || c0 || '';
   $('wx').innerHTML = ''; $('wx').append(el('span', 'wt', t), el('span', 'ww', w || ''));
+  if (c) $('wx').append(el('span', 'wc' + (isML(c) ? ' ml' : ''), c));
 }
 async function weather(force) {
   if (!opts.weather) { $('wx').innerHTML = ''; return; }
   const c = store.get('wx', null);
   if (c && c.text) renderWx(c.text);
   if (!force && c && Date.now() - c.at < 30 * 60000) return;
-  const loc = J(A.location(), null) || { lat: 45.4642, lon: 9.19 };
+  const loc = opts.wxCity || (opts.wxGps !== false && J(A.location(), null)) || { lat: 45.4642, lon: 9.19 };
   try {
     const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code&timezone=auto');
     const j = await r.json();
-    const text = Math.round(j.current.temperature_2m) + '°|' + wxWord(j.current.weather_code);
+    const text = Math.round(j.current.temperature_2m) + '°|' + wxWord(j.current.weather_code) + '|' + ((opts.wxCity && opts.wxCity.name) || '');
     store.set('wx', { at: Date.now(), text });
     renderWx(text);
   } catch (e) {}
@@ -1027,7 +1030,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     if (rowSwiped) { rowSwiped = false; return; }
     const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, fast = Date.now() - t0 < 600;
     if (!fast) return;
-    if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) A.openWidgets();
+    if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) openLeft();
     else if (dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.4) openDrawer();
     else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
   }, { passive: true });
@@ -1214,8 +1217,9 @@ function runSearch() {
     if (cs.length) { group('Contacts'); cs.forEach(c => row(c.name, '', () => { closeSearch(); A.openContact(c.uri); })); }
   }
   group('Search');
-  row('Ask Claude “' + raw.trim() + '”', 'claude', () => { resetOnReturn = true; A.askClaude(raw.trim()); });
-  row('Search the web', 'web', () => { closeSearch(); A.webSearch(raw.trim()); });
+  const goG = () => row('Search Google for “' + raw.trim() + '”', 'google', () => { resetOnReturn = true; closeSearch(); A.webSearch(raw.trim()); });
+  const goC = () => row('Ask Claude “' + raw.trim() + '”', 'claude', () => { resetOnReturn = true; A.askClaude(raw.trim()); });
+  if (opts.searchDefault === 'claude') { goC(); goG(); } else { goG(); goC(); }
   row('Find in Maps', 'maps', () => { closeSearch(); A.openUrl('geo:0,0?q=' + encodeURIComponent(raw.trim())); });
   row('YouTube', 'video', () => { closeSearch(); A.openUrl('https://www.youtube.com/results?search_query=' + encodeURIComponent(raw.trim())); });
   row('Play Store', 'apps', () => { closeSearch(); A.openUrl('market://search?q=' + encodeURIComponent(raw.trim())); });

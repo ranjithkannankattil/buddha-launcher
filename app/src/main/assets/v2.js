@@ -1,0 +1,579 @@
+/* Buddha launcher — v2 layer: settings pages, long-press menu, left-screen widgets, backups, font balance.
+   Loaded after app.js; functions declared here replace the app.js versions of the same name. */
+'use strict';
+
+/* ---------- icons (stroke, 24px) ---------- */
+const IC = {
+  theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/>',
+  image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-5 4 4 3-3 4 4"/>',
+  type: '<path d="M5 19L10.5 5h1L17 19M7.4 14h7.2"/>',
+  ml: '<text x="12" y="18.5" text-anchor="middle" font-size="19" fill="currentColor" stroke="none" font-family="ML-manjari,sans-serif">മ</text>',
+  size: '<path d="M4 18L8 7l4 11M5.5 14h5M14 18l3-7.5 3 7.5M15 16h4"/>',
+  grid: '<rect x="5" y="5" width="5" height="5" rx="1.2"/><rect x="14" y="5" width="5" height="5" rx="1.2"/><rect x="5" y="14" width="5" height="5" rx="1.2"/><rect x="14" y="14" width="5" height="5" rx="1.2"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 10.1 4 4 0 0 0 7 18z"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  cal: '<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M9 4v4M15 4v4"/>',
+  star: '<path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z"/>',
+  hash: '<path d="M9 4L7 20M17 4l-2 16M5 9h15M4 15h15"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/>',
+  flag: '<path d="M6 20V5M6 5h10l-2 3.5L16 12H6"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20h4"/>',
+  music: '<path d="M9 17V6l10-2v11"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="15" r="2"/>',
+  hour: '<path d="M7 4h10M7 20h10M8 4c0 4 8 4 8 8s-8 4-8 8M16 4c0 4-8 4-8 8"/>',
+  layers: '<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
+  box: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',
+  coins: '<ellipse cx="12" cy="7" rx="6" ry="2.5"/><path d="M6 7v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V7M6 12v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5"/>',
+  person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/>',
+  moon: '<path d="M18.5 14.5A7 7 0 0 1 9.5 5.5a7 7 0 1 0 9 9z"/>',
+  eyeoff: '<path d="M4 4l16 16M10 6.3A8 8 0 0 1 12 6c5 0 8 6 8 6a14 14 0 0 1-2.6 3.3M7 7.6C5 9 4 12 4 12s3 6 8 6a7.6 7.6 0 0 0 3.2-.7"/>',
+  save: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/>',
+  rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  home: '<path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  folder: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  swipe: '<path d="M19 12H6M10 7l-5 5 5 5"/>',
+  hide: '<path d="M4 4l16 16"/><circle cx="12" cy="12" r="8"/>',
+  info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  keep: '<path d="M8 17h8M9 20h6M12 4a6 6 0 0 0-3.5 10.9V17h7v-2.1A6 6 0 0 0 12 4z"/>',
+  book: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5zM5 20.5A2.5 2.5 0 0 0 7.5 23H19"/>',
+  pin: '<path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  route: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/>',
+  spark: '<path d="M12 3v6M12 15v6M3 12h6M15 12h6M6 6l3 3M15 15l3 3M6 18l3-3M15 9l3-3"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>'
+};
+const ico = (k, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic ' + (cls || '')); s.innerHTML = IC[k] || ''; return s; };
+const LEAF = '<svg viewBox="0 0 108 108" class="leaf"><path d="M54 37C47 31 35 33 35 46c0 12 11 20 17 30l2 8 2-8c6-10 17-18 17-30 0-13-12-15-19-9z"/><path d="M54 30v48"/></svg>';
+const logoEl = gear => { const d = el('span', 'logo' + (gear ? ' gear' : '')); d.innerHTML = LEAF + (gear ? '<svg viewBox="0 0 24 24" class="cog"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>' : ''); return d; };
+
+/* ---------- a stack of settings pages that slide in from the right ---------- */
+const stack = [];
+function settingsOpen() { return document.body.classList.contains('settings-open'); }
+function pushPage(build, title) {
+  const host = $('settings');
+  const page = el('div', 'sp-page');
+  const head = el('div', 'sp-head');
+  const back = el('button', 'sp-back'); back.appendChild(ico('back')); back.onclick = () => popPage();
+  const t = el('div', 'sp-title', title || '');
+  head.append(back, t);
+  const body = el('div', 'sp-body');
+  page.append(head, body);
+  build(body, t);
+  // a builder written for the old bottom sheet puts its own <h3> first: lift it into the header
+  const h3 = body.querySelector(':scope > h3'); if (h3 && !t.textContent) { t.textContent = h3.textContent; if (isML(h3.textContent)) t.classList.add('ml'); h3.remove(); }
+  const prev = stack[stack.length - 1];
+  stack.push({ page, build, title });
+  host.appendChild(page);
+  page.getBoundingClientRect();
+  page.classList.add('in');
+  if (prev) prev.page.classList.add('under');
+  if (!settingsOpen()) document.body.classList.add('settings-open');
+  A.tick && A.tick();
+}
+function popPage() {
+  const top = stack.pop(); if (!top) return;
+  top.page.classList.remove('in'); top.page.classList.add('out');
+  setTimeout(() => top.page.remove(), 420);
+  const prev = stack[stack.length - 1];
+  if (prev) { prev.page.classList.remove('under'); redraw(prev); }
+  else document.body.classList.remove('settings-open');
+}
+function redraw(entry) {   // values on the page below may have changed
+  const body = entry.page.querySelector('.sp-body'), st = body.scrollTop;
+  body.innerHTML = ''; entry.build(body, entry.page.querySelector('.sp-title'));
+  const h3 = body.querySelector(':scope > h3'); if (h3) h3.remove();
+  body.scrollTop = st;
+}
+function closeSettings() { while (stack.length) { const p = stack.pop(); p.page.remove(); } document.body.classList.remove('settings-open'); }
+
+/* openSheet / closeSheet: inside settings they become pages; elsewhere they stay bottom sheets */
+function openSheet(build) {
+  if (settingsOpen()) return pushPage(build);
+  const sh = $('sheet'); sh.className = 'sheet'; sh.innerHTML = ''; sh.appendChild(el('div', 'grab'));
+  build(sh); document.body.classList.add('sheet-open');
+}
+function closeSheet() {
+  if (document.body.classList.contains('sheet-open')) { document.body.classList.remove('sheet-open'); document.activeElement && document.activeElement.blur(); return; }
+  if (settingsOpen()) popPage();
+}
+
+/* ---------- settings rows ---------- */
+function section(body, title) { const s = el('div', 'sp-sec'); s.appendChild(el('div', 'sp-sech', title)); const c = el('div', 'sp-card'); s.appendChild(c); body.appendChild(s); return c; }
+function srow(card, o) {
+  const r = el('div', 'sp-row' + (o.warn ? ' warn' : ''));
+  if (o.icon) r.appendChild(o.icon === 'logo' ? logoEl(false) : ico(o.icon));
+  const tx = el('div', 'sp-tx');
+  tx.appendChild(el('div', 'sp-t' + (isML(o.title) ? ' ml' : ''), o.title));
+  if (o.value != null && o.value !== '') tx.appendChild(el('div', 'sp-v' + (isML(String(o.value)) ? ' ml' : ''), String(o.value)));
+  r.appendChild(tx);
+  r.dataset.k = (o.title + ' ' + (o.keys || '')).toLowerCase();
+  if (o.toggle) {
+    const sw = el('span', 'sw2' + (o.toggle.get() ? ' on' : '')); sw.appendChild(el('i'));
+    r.appendChild(sw);
+    r.onclick = () => { o.toggle.set(!o.toggle.get()); sw.classList.toggle('on', o.toggle.get()); A.tick && A.tick(); };
+  } else {
+    if (o.go !== false && o.onClick) r.appendChild(ico('chev', 'chev'));
+    if (o.onClick) r.onclick = o.onClick;
+  }
+  card.appendChild(r); return r;
+}
+const FS = { 0.88: 'Small', 1: 'Default', 1.14: 'Large', 1.3: 'Extra large' };
+function settingsSheet() {
+  if (settingsOpen() || document.body.classList.contains('sheet-open')) return;
+  closeSearch(); closeDrawer();
+  pushPage(buildSettings, '');
+}
+function buildSettings(body, titleEl) {
+  titleEl.textContent = '';
+  const hero = el('div', 'sp-hero'); hero.appendChild(logoEl(false));
+  const hn = el('div', 'sp-heron'); hn.append(el('div', 'sp-name', 'Buddha'), el('div', 'sp-mlname ml', 'വൈശാലി'));
+  hero.appendChild(hn); body.appendChild(hero);
+  const sf = el('label', 'sp-search'); sf.appendChild(ico('search')); const si = el('input'); si.placeholder = 'Find a setting — fonts, clock, Kerala…'; sf.appendChild(si); body.appendChild(sf);
+  const th = THEMES.find(x => x.id === opts.palette) || THEMES[0];
+  const toggle = (get, set) => ({ get, set: v => { set(v); saveAll(); } });
+
+  let c = section(body, 'Look');
+  srow(c, { icon: 'theme', title: 'Theme', value: th.ml + ' · ' + { auto: 'Auto', light: 'Day', dark: 'Night' }[opts.mode], onClick: () => pushPage(themeSheet0), keys: 'colour color dark night' });
+  srow(c, { icon: 'image', title: 'Background', value: opts.wallDaily ? opts.wallDaily.length + ' daily photos' : opts.wall && opts.wall.url ? 'Photo' : 'None', onClick: () => pushPage(wallSheet0), keys: 'wallpaper photo' });
+  srow(c, { icon: 'type', title: 'English font', value: (EN_FONTS.find(f => f.id === opts.enFont) || EN_FONTS[0]).name, onClick: () => pushPage(enFontSheet0) });
+  srow(c, { icon: 'ml', title: 'Malayalam font', value: (ML_FONTS.find(f => f.id === opts.mlFont) || ML_FONTS[0]).ml, onClick: () => pushPage(mlFontSheet0) });
+  srow(c, { icon: 'size', title: 'Text size & spacing', value: FS[opts.textScale] + ' · ' + opts.density, onClick: () => pushPage(sizeSheet0) });
+  srow(c, { icon: 'grid', title: 'App icons', value: { off: 'Off', themed: 'Themed', original: 'Original' }[opts.icons] + (opts.icons !== 'off' ? (opts.iconsIn === 'home' ? ' · home only' : ' · everywhere') : ''), onClick: () => pushPage(iconsPage) });
+
+  c = section(body, 'Home');
+  srow(c, { icon: 'cloud', title: 'Weather & city', value: opts.weather ? ((opts.wxCity && opts.wxCity.name) || 'Phone location') : 'Off', onClick: () => pushPage(weatherPage) });
+  srow(c, { icon: 'clock', title: '24-hour clock', toggle: toggle(() => opts.h24, v => { opts.h24 = v; tick(); clocksText = ''; renderClocks(); }) });
+  srow(c, { icon: 'cal', title: 'Malayalam date', keys: 'kollavarsham', toggle: toggle(() => opts.mlCal, v => { opts.mlCal = v; dateKey = ''; renderDateLines(); }) });
+  srow(c, { icon: 'star', title: 'നക്ഷത്രം', keys: 'naal nakshatram star', toggle: toggle(() => opts.naal, v => { opts.naal = v; dateKey = ''; renderDateLines(); }) });
+  srow(c, { icon: 'hash', title: 'Week & day number', toggle: toggle(() => opts.weekNo, v => { opts.weekNo = v; dateKey = ''; renderDateLines(); }) });
+  srow(c, { icon: 'globe', title: 'World clocks', value: opts.clocks.map(x => x.split('|')[1]).join(', ') || 'None', onClick: () => pushPage(clocksSheet0), keys: 'time zone city' });
+  srow(c, { icon: 'flag', title: 'Holidays', value: (opts.countries || []).map(flag).join(' ') || 'None', onClick: () => pushPage(holidaySheet0), keys: 'kerala india' });
+  const na = A.notifAccess();
+  if (FEAT.notif) srow(c, na ? { icon: 'bell', title: 'Notification dots', toggle: toggle(() => opts.notifDots, v => { opts.notifDots = v; loadNotifs(); favKey = ''; renderFavs(); }) } : { icon: 'bell', title: 'Notification dots', value: 'Allow access', onClick: () => A.requestNotifAccess() });
+  if (FEAT.notif && na) srow(c, { icon: 'music', title: 'Now playing', toggle: toggle(() => opts.media, v => { opts.media = v; mediaKey = ''; renderMedia(); }) });
+  const ua = A.usageAccess();
+  if (FEAT.usage) srow(c, ua ? { icon: 'hour', title: 'Screen time today', toggle: toggle(() => opts.screenTime, v => { opts.screenTime = v; stText = 'x'; renderScreenTime(); }) } : { icon: 'hour', title: 'Screen time today', value: 'Allow access', onClick: () => A.requestUsageAccess() });
+
+  c = section(body, 'Left screen');
+  srow(c, { icon: 'layers', title: 'Widgets', value: WIDGETS.filter(w => !(opts.wHidden || []).includes(w.id)).map(w => w.name).join(', '), onClick: () => pushPage(widgetsPage) });
+  srow(c, { icon: 'type', title: 'Widget font', value: (opts.wEn || 'same') === 'same' && (opts.wMl || 'same') === 'same' ? 'Same as home' : 'Custom', onClick: () => pushPage(widgetFontPage) });
+  srow(c, { icon: 'box', title: 'Android widgets', value: 'Calendar, weather and other phone widgets', onClick: () => { closeSettings(); A.openWidgets(); } });
+
+  c = section(body, 'Search');
+  srow(c, { icon: 'search', title: 'Enter searches', value: opts.searchDefault === 'claude' ? 'Claude' : 'Google', onClick: () => { opts.searchDefault = opts.searchDefault === 'claude' ? 'google' : 'claude'; saveAll(); redraw(stack[stack.length - 1]); }, go: false, keys: 'google claude default' });
+  srow(c, { icon: 'coins', title: 'Currencies', value: opts.currencies.join(' · '), onClick: () => pushPage(currencySheet0), keys: 'convert money' });
+  srow(c, A.hasContacts() && A.hasContacts() !== 'false' ? { icon: 'person', title: 'Contacts in search', value: 'On' } : { icon: 'person', title: 'Contacts in search', value: 'Allow access', onClick: () => A.requestContacts() });
+
+  c = section(body, 'Calm');
+  srow(c, { icon: 'moon', title: 'Focus', value: opts.focus.on ? opts.focus.from + '–' + opts.focus.to + ' · ' + opts.focus.apps.length + ' apps' : 'Off', onClick: () => pushPage(focusSheet0) });
+  srow(c, { icon: 'eyeoff', title: 'Hidden apps', value: hidden.length ? hidden.length + ' hidden' : 'None', onClick: () => pushPage(hiddenSheet0) });
+
+  c = section(body, 'Your data');
+  srow(c, { icon: 'save', title: 'Back up & restore', value: 'Names, home, folders and every setting' + (store.get('lastAuto', 0) ? ' · auto copy ' + new Date(store.get('lastAuto', 0)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''), onClick: () => pushPage(backupPage), keys: 'backup restore export import' });
+
+  body.appendChild(el('div', 'sp-foot', 'Buddha · വൈശാലി · fonts: Inter, Manjari and SMC / RIT Malayalam fonts (SIL Open Font Licence)'));
+
+  si.oninput = () => {
+    const q = si.value.trim().toLowerCase();
+    body.querySelectorAll('.sp-sec').forEach(sec => {
+      let any = false;
+      sec.querySelectorAll('.sp-row').forEach(r => { const hit = !q || r.dataset.k.includes(q); r.style.display = hit ? '' : 'none'; any = any || hit; });
+      sec.style.display = any ? '' : 'none';
+    });
+  };
+}
+/* the old builders, wrapped so each opens as a page */
+const themeSheet0 = b => themeSheetBody(b), wallSheet0 = b => wallSheetBody(b), enFontSheet0 = b => enFontBody(b), mlFontSheet0 = b => mlFontBody(b),
+  sizeSheet0 = b => sizeBody(b), clocksSheet0 = b => clocksBody(b), holidaySheet0 = b => holidayBody(b), currencySheet0 = b => currencyBody(b),
+  focusSheet0 = b => focusBody(b), hiddenSheet0 = b => hiddenBody(b);
+function bodyOf(fn) {   // calls fn() whose openSheet(build) we intercept to draw into body b
+  return b => { const saved = openSheetImpl; openSheetImpl = build => build(b); try { fn(); } finally { openSheetImpl = saved; } };
+}
+let openSheetImpl = null;
+const _openSheet = openSheet;
+openSheet = function (build) { if (openSheetImpl) return openSheetImpl(build); return _openSheet(build); };
+const themeSheetBody = bodyOf(themeSheet), wallSheetBody = bodyOf(wallSheet), enFontBody = bodyOf(enFontSheet), mlFontBody = bodyOf(mlFontSheet),
+  sizeBody = bodyOf(sizeSheet), clocksBody = bodyOf(clocksSheet), holidayBody = bodyOf(holidaySheet), currencyBody = bodyOf(currencySheet),
+  focusBody = bodyOf(focusSheet), hiddenBody = bodyOf(hiddenSheet);
+
+function iconsPage(body, t) {
+  t.textContent = 'App icons';
+  const seg = (vals, get, set) => { const s = el('div', 'seg'); vals.forEach(([v, l]) => { const b = el('button', get() === v ? 'on' : '', l); b.onclick = () => { set(v); saveAll(); refresh(); applyTheme(); redraw(stack[stack.length - 1]); }; s.appendChild(b); }); body.appendChild(s); };
+  body.appendChild(el('div', 'rgroup', 'Style'));
+  seg([['off', 'Off'], ['themed', 'Themed'], ['original', 'Original']], () => opts.icons, v => { opts.icons = v; });
+  if (opts.icons !== 'off') {
+    body.appendChild(el('div', 'rgroup', 'Shown'));
+    seg([['home', 'Home only'], ['everywhere', 'Home & app list']], () => opts.iconsIn, v => { opts.iconsIn = v; });
+  }
+  if (opts.icons === 'themed') {
+    body.appendChild(el('div', 'rgroup', 'Colour'));
+    seg([['accent', 'Theme accent'], ['ink', 'Text colour']], () => opts.iconTint, v => { opts.iconTint = v; });
+  }
+  body.appendChild(el('div', 'note', 'Themed uses each app’s own one-colour icon, painted in your theme. Apps without one show their first letter.'));
+}
+function weatherPage(body, t) {
+  t.textContent = 'Weather & city';
+  const card = section(body, '');
+  srow(card, { icon: 'cloud', title: 'Show weather', toggle: { get: () => opts.weather, set: v => { opts.weather = v; saveAll(); weather(true); } } });
+  body.appendChild(el('div', 'rgroup', 'City'));
+  const cur = el('div', 'note', opts.wxCity ? 'Weather for ' + opts.wxCity.name + (opts.wxCity.area ? ', ' + opts.wxCity.area : '') + '.' : 'No city set — using the phone’s location, or Milan if that’s off.');
+  body.appendChild(cur);
+  const fl = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Type a city — Swansea, Milan, Kochi…'; fl.appendChild(inp); body.appendChild(fl);
+  const res = el('div', 'opts'); body.appendChild(res);
+  if (opts.wxCity) opt(res, 'Clear the city (use the phone’s location)', null, () => { opts.wxCity = null; saveAll(); store.set('wx', null); weather(true); redraw(stack[stack.length - 1]); }, 'warn');
+  let tm = null;
+  inp.oninput = () => {
+    clearTimeout(tm); const q = inp.value.trim(); if (q.length < 2) return;
+    tm = setTimeout(() => fetchText('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(q)).then(tx => {
+      res.innerHTML = '';
+      (J(tx, {}).results || []).forEach(x => opt(res, x.name, [x.admin1, x.country].filter(Boolean).join(', '), () => {
+        opts.wxCity = { name: x.name, area: x.country, lat: x.latitude, lon: x.longitude }; saveAll(); store.set('wx', null); weather(true); A.tick && A.tick(); redraw(stack[stack.length - 1]);
+      }));
+    }).catch(() => { res.innerHTML = ''; res.appendChild(el('div', 'note', 'Offline — try again when connected.')); }), 300);
+  };
+  body.appendChild(el('div', 'note', 'Automatic city from your location comes with the Play release.'));
+}
+function backupPage(body, t) {
+  t.textContent = 'Back up & restore';
+  body.appendChild(el('div', 'note', 'Saves your app names (English and Malayalam), home list, folders, hidden apps, swipe actions, themes, fonts, clocks, holidays, Focus and widgets. Photos stay on your phone.'));
+  const c = section(body, '');
+  srow(c, { icon: 'save', title: 'Save a backup file', value: 'Choose Downloads or Google Drive', onClick: () => A.saveBackup(backupJson(), 'buddha-backup-' + new Date().toISOString().slice(0, 10) + '.json') });
+  srow(c, { icon: 'up', title: 'Restore from a file', value: 'Pick a buddha-backup or stilla-backup file', onClick: () => A.openBackup() });
+  srow(c, { icon: 'cal', title: 'Weekly copy to Downloads/Buddha', value: 'Also after you rename an app · keeps the last five', toggle: { get: () => opts.autoBackup !== false, set: v => { opts.autoBackup = v; saveAll(); if (v) autoBackupNow(); } } });
+  body.appendChild(el('div', 'rgroup', 'As text'));
+  const ta = el('textarea', 'backup'); ta.value = backupJson(); body.appendChild(ta);
+  const b = el('div', 'btn-row'); const cp = el('button', 'btn', 'Copy'); const rs = el('button', 'btn pri', 'Restore this text');
+  cp.onclick = () => { A.copy(ta.value); A.toast('Copied'); }; rs.onclick = () => restoreBackup(ta.value);
+  b.append(cp, rs); body.appendChild(b);
+}
+function backupJson() { return JSON.stringify({ app: 'buddha', v: 2, at: new Date().toISOString(), names, favs, hidden, folders, opts }); }
+function restoreBackup(text) {
+  const d = J(text, null);
+  if (!d || !d.names) { A.toast('That is not a Buddha backup'); return false; }
+  names = d.names; favs = d.favs || favs; hidden = d.hidden || []; folders = d.folders || folders;
+  opts = Object.assign(opts, d.opts || {});
+  saveAll(); favKey = ''; drawerKey = ''; themeKey = ''; dateKey = ''; clocksText = '';
+  applyFonts(); applyTheme(); refresh(); renderDateLines(); renderClocks(); weather(true);
+  A.toast('Restored');
+  if (settingsOpen()) closeSettings();
+  return true;
+}
+window.onBackupLoaded = text => {
+  openSheet(sh => {
+    const d = J(text, null);
+    sh.appendChild(el('h3', '', 'Restore this backup?'));
+    sh.appendChild(el('div', 'sub', d && d.names ? Object.keys(d.names).length + ' renamed apps · ' + (d.favs || []).length + ' on home' + (d.at ? ' · saved ' + new Date(d.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '') : 'This file doesn’t look like a backup.'));
+    const b = el('div', 'btn-row'); const no = el('button', 'btn', 'Cancel'); const yes = el('button', 'btn pri', 'Restore');
+    no.onclick = closeSheet; yes.onclick = () => { closeSheet(); restoreBackup(text); };
+    b.append(no, yes); sh.appendChild(b);
+  });
+};
+function autoBackupNow() { if (opts.autoBackup === false || !A.autoBackup) return; A.autoBackup(backupJson()); store.set('lastAuto', Date.now()); }
+function maybeAutoBackup() { if (Date.now() - store.get('lastAuto', 0) > 7 * 864e5 || store.get('dirty', false)) { store.set('dirty', false); autoBackupNow(); } }
+
+/* ---------- long-press menu: header · shortcuts (the app's) · customise (Buddha's) ---------- */
+function appSheet(a) {
+  if (a.pkg.startsWith('stilla:')) { closeSearch(); closeDrawer(); return setTimeout(settingsSheet, 250); }
+  openSheet(sh => {
+    sh.classList.add('lp');
+    const head = el('div', 'lp-head');
+    const iconBox = el('div', 'lp-icon'); const src = (A.icon(a.pkg) || ''); if (src) { const i = el('img'); i.src = 'data:image/png;base64,' + src; iconBox.appendChild(i); } else iconBox.appendChild(el('span', 'ph', a.label.charAt(0)));
+    const nm = el('div', 'lp-names'); nm.append(el('div', 'lp-name' + (isML(nameOf(a)) ? ' ml' : ''), nameOf(a)), el('div', 'lp-orig', names[a.pkg] ? 'Originally ' + a.label : a.pkg));
+    head.append(iconBox, nm); sh.appendChild(head);
+
+    const sc = J(A.shortcuts(a.pkg), []);
+    if (sc.length) {
+      sh.appendChild(el('div', 'lp-label', 'Shortcuts'));
+      const row = el('div', 'lp-cards');
+      sc.slice(0, 8).forEach(x => {
+        const cd = el('button', 'lp-card' + (opts.swipe[a.pkg] && opts.swipe[a.pkg].id === x.id ? ' sel' : ''));
+        if (x.icon) { const i = el('img'); i.src = 'data:image/png;base64,' + x.icon; cd.appendChild(i); } else cd.appendChild(ico('spark'));
+        cd.appendChild(el('span', isML(x.label) ? 'ml' : '', x.label));
+        if (opts.swipe[a.pkg] && opts.swipe[a.pkg].id === x.id) cd.appendChild(el('em', '', '← swipe'));
+        press(cd, () => { closeSheet(); resetOnReturn = true; A.startShortcut(a.pkg, x.id); },
+          () => { opts.swipe[a.pkg] = { id: x.id, label: x.label }; saveAll(); favKey = ''; renderFavs(); A.toast('Swipe left on ' + nameOf(a) + ' → ' + x.label); closeSheet(); });
+        row.appendChild(cd);
+      });
+      sh.appendChild(row);
+      sh.appendChild(el('div', 'lp-hint', 'Tap to open · press and hold to make it the swipe-left action'));
+    }
+
+    sh.appendChild(el('div', 'lp-label', 'Customise'));
+    const card = el('div', 'sp-card'); sh.appendChild(card);
+    // inline rename
+    const rn = srow(card, { icon: 'rename', title: 'Rename', value: names[a.pkg] ? names[a.pkg] + ' · any language' : 'Any language, Malayalam too', onClick: () => {
+      if (rn.nextSibling && rn.nextSibling.classList && rn.nextSibling.classList.contains('lp-rename')) return;
+      const box = el('div', 'lp-rename'); const inp = el('input'); inp.value = names[a.pkg] || ''; inp.placeholder = a.label;
+      const sv = el('button', 'btn pri', 'Save'); const rs = el('button', 'btn', 'Original');
+      const save = () => { const v = inp.value.trim(); if (v && v !== a.label) names[a.pkg] = v; else delete names[a.pkg]; store.set('dirty', true); closeSheet(); refresh(); };
+      sv.onclick = save; rs.onclick = () => { delete names[a.pkg]; store.set('dirty', true); closeSheet(); refresh(); };
+      inp.onkeydown = e => { if (e.key === 'Enter') save(); };
+      box.append(inp, rs, sv); rn.after(box); setTimeout(() => inp.focus(), 80);
+    }, go: false });
+    const inFav = favs.includes(a.pkg);
+    srow(card, { icon: 'home', title: inFav ? 'Remove from home' : 'Add to home', onClick: () => { favs = inFav ? favs.filter(p => p !== a.pkg) : [...favs, a.pkg]; closeSheet(); refresh(); }, go: false });
+    if (inFav && favs.indexOf(a.pkg) > 0) srow(card, { icon: 'up', title: 'Move up on home', onClick: () => { const i = favs.indexOf(a.pkg); [favs[i - 1], favs[i]] = [favs[i], favs[i - 1]]; closeSheet(); refresh(); }, go: false });
+    srow(card, { icon: 'folder', title: 'Add to folder', onClick: () => { closeSheet(); setTimeout(() => addToFolderSheet(a), 280); } });
+    srow(card, { icon: 'swipe', title: 'Swipe-left action', value: opts.swipe[a.pkg] ? opts.swipe[a.pkg].label : 'None', onClick: () => { closeSheet(); setTimeout(() => shortcutSheet(a), 280); } });
+    const card2 = el('div', 'sp-card'); sh.appendChild(card2);
+    srow(card2, { icon: 'hide', title: hidden.includes(a.pkg) ? 'Show in app list' : 'Hide from app list', onClick: () => { hidden = hidden.includes(a.pkg) ? hidden.filter(p => p !== a.pkg) : [...hidden, a.pkg]; closeSheet(); refresh(); }, go: false });
+    srow(card2, { icon: 'info', title: 'App info', onClick: () => { closeSheet(); A.appInfo(a.pkg); } });
+  });
+  A.tick && A.tick();
+}
+
+/* ---------- left screen: Buddha widgets ---------- */
+const WIDGETS = [
+  { id: 'maps', name: 'Maps', build: wMaps },
+  { id: 'dict', name: 'Dictionary', build: wDict },
+  { id: 'keep', name: 'Keep note', build: wKeep },
+  { id: 'claude', name: 'Claude usage', build: wClaude }
+];
+function wOrder() { const o = (opts.wOrder || []).filter(id => WIDGETS.some(w => w.id === id)); WIDGETS.forEach(w => { if (!o.includes(w.id)) o.push(w.id); }); return o; }
+function openLeft() { renderLeft(); document.body.classList.add('left-open', 'away-r'); A.tick && A.tick(); }
+function closeLeft() { document.body.classList.remove('left-open', 'away-r'); document.activeElement && document.activeElement.blur(); }
+function renderLeft() {
+  const box = $('leftList'); if (box.dataset.built === JSON.stringify([opts.wOrder, opts.wHidden])) return;
+  box.dataset.built = JSON.stringify([opts.wOrder, opts.wHidden]);
+  box.innerHTML = '';
+  wOrder().filter(id => !(opts.wHidden || []).includes(id)).forEach(id => {
+    const w = WIDGETS.find(x => x.id === id); const card = el('section', 'wcard'); card.dataset.id = id;
+    w.build(card); box.appendChild(card);
+  });
+  const more = el('button', 'wmore'); more.append(ico('box'), el('span', '', 'Android widgets'), ico('chev', 'chev')); more.onclick = () => { closeLeft(); A.openWidgets(); };
+  box.appendChild(more);
+}
+function wTitle(card, icon, text) { const h = el('div', 'wt'); h.append(ico(icon), el('span', '', text)); card.appendChild(h); return h; }
+function wField(card, ph) { const f = el('label', 'wfield'); const i = el('input'); i.placeholder = ph; i.autocomplete = 'off'; i.spellcheck = false; f.appendChild(i); card.appendChild(f); return i; }
+
+/* Maps: OpenStreetMap suggestions, Google Maps to show or route */
+function wMaps(card) {
+  wTitle(card, 'pin', 'Maps');
+  const inp = wField(card, 'Where to? A place, shop or address');
+  const chips = el('div', 'wchips'); card.appendChild(chips);
+  const res = el('div', 'wres'); card.appendChild(res);
+  const places = () => store.get('places', []);
+  const go = (p, dir) => {
+    resetOnReturn = true;
+    if (dir) A.openUrl('https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon + (p.name ? '&destination_place_id=&query=' + encodeURIComponent(p.name) : ''));
+    else A.openUrl('geo:' + p.lat + ',' + p.lon + '?q=' + p.lat + ',' + p.lon + '(' + encodeURIComponent(p.name) + ')');
+  };
+  const drawChips = () => {
+    chips.innerHTML = '';
+    places().forEach((p, i) => { const c = el('button', 'chip2'); c.append(ico('route'), el('span', isML(p.name) ? 'ml' : '', p.name)); press(c, () => go(p, true), () => { const l = places(); l.splice(i, 1); store.set('places', l); drawChips(); A.toast('Removed ' + p.name); }); chips.appendChild(c); });
+  };
+  drawChips();
+  let tm = null;
+  inp.oninput = () => {
+    clearTimeout(tm); const q = inp.value.trim(); if (q.length < 2) { res.innerHTML = ''; return; }
+    tm = setTimeout(() => {
+      const here = J(A.location(), null) || opts.wxCity;
+      const bias = here ? '&lat=' + here.lat + '&lon=' + here.lon : '';
+      fetchText('https://photon.komoot.io/api/?limit=6&lang=en' + bias + '&q=' + encodeURIComponent(q)).then(t => {
+        res.innerHTML = '';
+        const fs = (J(t, {}).features || []);
+        if (!fs.length) { res.appendChild(el('div', 'note', 'Nothing found — try Google Maps directly.')); }
+        fs.forEach(f => {
+          const p = f.properties || {}, [lon, lat] = f.geometry.coordinates;
+          const name = p.name || [p.street, p.housenumber].filter(Boolean).join(' ') || p.city;
+          const area = [p.street && p.name ? p.street : '', p.city || p.county, p.country].filter(Boolean).join(', ');
+          const r = el('div', 'wplace');
+          const tx = el('div', 'wpt'); tx.append(el('div', 'wpn', name), el('div', 'wpa', area));
+          const show = el('button', 'wbtn', 'Show'); show.onclick = () => go({ name, lat, lon }, false);
+          const dir = el('button', 'wbtn pri', 'Directions'); dir.onclick = () => go({ name, lat, lon }, true);
+          const star = el('button', 'wstar'); star.appendChild(ico('star')); star.title = 'Save as a chip';
+          star.onclick = () => { const l = places(); if (!l.some(x => x.name === name)) { l.unshift({ name, lat, lon }); store.set('places', l.slice(0, 6)); drawChips(); A.toast('Saved ' + name); } };
+          r.append(tx, star, show, dir); res.appendChild(r);
+        });
+      }).catch(() => { res.innerHTML = ''; const b = el('button', 'wbtn pri', 'Search Google Maps for “' + q + '”'); b.onclick = () => A.openUrl('geo:0,0?q=' + encodeURIComponent(q)); res.appendChild(b); });
+    }, 280);
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter' && inp.value.trim()) { resetOnReturn = true; A.openUrl('geo:0,0?q=' + encodeURIComponent(inp.value.trim())); } };
+}
+
+/* Dictionary: suggestions (Datamuse), meanings, examples, synonyms, sound (Free Dictionary API) */
+function wDict(card) {
+  wTitle(card, 'book', 'Dictionary');
+  const inp = wField(card, 'Look up an English word');
+  const sug = el('div', 'wchips'); card.appendChild(sug);
+  const out = el('div', 'wdict'); card.appendChild(out);
+  const recent = () => store.get('words', []);
+  const drawRecent = () => { sug.innerHTML = ''; recent().forEach(w => { const c = el('button', 'chip2 light', w); c.onclick = () => { inp.value = w; look(w); }; sug.appendChild(c); }); };
+  drawRecent();
+  const look = w => {
+    w = w.trim().toLowerCase(); if (!w) return;
+    out.innerHTML = ''; out.appendChild(el('div', 'note', 'Looking up “' + w + '”…'));
+    fetchText('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(w)).then(t => {
+      const data = J(t, null); out.innerHTML = '';
+      if (!Array.isArray(data) || !data.length) { out.appendChild(el('div', 'note', 'No entry for “' + w + '”.')); return; }
+      const l = recent().filter(x => x !== w); l.unshift(w); store.set('words', l.slice(0, 8)); drawRecent();
+      const e0 = data[0];
+      const head = el('div', 'dh'); head.appendChild(el('span', 'dw', e0.word));
+      const ph = (e0.phonetics || []).find(p => p.text) || {}; if (ph.text || e0.phonetic) head.appendChild(el('span', 'dp', ph.text || e0.phonetic));
+      const au = (e0.phonetics || []).find(p => p.audio); if (au) { const b = el('button', 'dplay'); b.appendChild(ico('play')); b.onclick = () => { try { new Audio(au.audio).play(); } catch (x) {} }; head.appendChild(b); }
+      out.appendChild(head);
+      const seenPos = new Set();
+      data.flatMap(e => e.meanings || []).forEach(m => {
+        if (seenPos.has(m.partOfSpeech)) return; seenPos.add(m.partOfSpeech);
+        out.appendChild(el('div', 'dpos', m.partOfSpeech));
+        const ol = el('ol', 'ddefs');
+        (m.definitions || []).slice(0, 3).forEach(d => { const li = el('li'); li.appendChild(el('div', 'dd', d.definition)); if (d.example) li.appendChild(el('div', 'dex', '“' + d.example + '”')); ol.appendChild(li); });
+        out.appendChild(ol);
+        const syn = [...new Set((m.synonyms || []).concat(...(m.definitions || []).map(d => d.synonyms || [])))].slice(0, 6);
+        if (syn.length) { const s = el('div', 'dsyn'); s.appendChild(el('span', 'dl', 'Similar ')); syn.forEach(x => { const c = el('button', 'chip2 light', x); c.onclick = () => { inp.value = x; look(x); }; s.appendChild(c); }); out.appendChild(s); }
+      });
+      if (e0.origin) out.appendChild(el('div', 'dorig', 'Origin: ' + e0.origin));
+      out.appendChild(el('div', 'dsrc', 'Free Dictionary API (Wiktionary)'));
+    }).catch(() => { out.innerHTML = ''; out.appendChild(el('div', 'note', 'Offline — try again when connected.')); });
+  };
+  let tm = null;
+  inp.oninput = () => {
+    clearTimeout(tm); const q = inp.value.trim(); if (q.length < 2) { drawRecent(); return; }
+    tm = setTimeout(() => fetchText('https://api.datamuse.com/sug?max=6&s=' + encodeURIComponent(q)).then(t => {
+      sug.innerHTML = ''; (J(t, []) || []).forEach(x => { const c = el('button', 'chip2 light', x.word); c.onclick = () => { inp.value = x.word; look(x.word); }; sug.appendChild(c); });
+    }).catch(() => {}), 220);
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') { inp.blur(); look(inp.value); } };
+}
+
+/* Keep: one tap → a new text note in Google Keep */
+function wKeep(card) {
+  card.classList.add('wtap');
+  const b = el('button', 'wkeep'); b.append(ico('keep'), el('span', 'wk1', 'New note'), el('span', 'wk2', 'Opens Google Keep on a blank text note'));
+  b.onclick = () => { resetOnReturn = true; A.keepNewNote ? A.keepNewNote() : A.openUrl('https://keep.new'); };
+  card.appendChild(b);
+}
+
+/* Claude usage: opens Claude's usage page (there is no official feed to show the numbers here) */
+function wClaude(card) {
+  card.classList.add('wtap');
+  const b = el('button', 'wkeep'); b.append(ico('spark'), el('span', 'wk1', 'Claude usage'), el('span', 'wk2', 'Opens your session and weekly limits'));
+  b.onclick = () => { resetOnReturn = true; A.openUrl('https://claude.ai/settings/usage'); };
+  card.appendChild(b);
+}
+
+function widgetsPage(body, t) {
+  t.textContent = 'Widgets';
+  body.appendChild(el('div', 'note', 'Swipe right on home to reach them. Toggle to show or hide, ↑ to move up.'));
+  const card = section(body, '');
+  wOrder().forEach((id, i) => {
+    const w = WIDGETS.find(x => x.id === id);
+    const r = srow(card, { icon: { maps: 'pin', dict: 'book', keep: 'keep', claude: 'spark' }[id], title: w.name, toggle: { get: () => !(opts.wHidden || []).includes(id), set: v => { opts.wHidden = v ? (opts.wHidden || []).filter(x => x !== id) : [...(opts.wHidden || []), id]; saveAll(); } } });
+    if (i > 0) { const up = el('button', 'sp-up'); up.appendChild(ico('up')); up.onclick = e => { e.stopPropagation(); const o = wOrder(); [o[i - 1], o[i]] = [o[i], o[i - 1]]; opts.wOrder = o; saveAll(); redraw(stack[stack.length - 1]); }; r.insertBefore(up, r.lastChild); }
+  });
+}
+function widgetFontPage(body, t) {
+  t.textContent = 'Widget font';
+  body.appendChild(el('div', 'note', 'The left-screen widgets can use their own fonts.'));
+  body.appendChild(el('div', 'rgroup', 'English'));
+  const o1 = el('div', 'opts'); body.appendChild(o1);
+  [{ id: 'same', name: 'Same as home' }].concat(EN_FONTS).forEach(f => { const r = el('div', 'fontrow' + ((opts.wEn || 'same') === f.id ? ' on' : '')); const n = el('span', 'fn', f.name); if (f.id !== 'same') n.style.fontFamily = enFamily(f.id) + ', system-ui'; r.append(n, el('span', 'fk', f.kind || '')); r.onclick = () => { opts.wEn = f.id; saveAll(); applyFonts(); o1.querySelectorAll('.fontrow').forEach(x => x.classList.toggle('on', x === r)); }; o1.appendChild(r); });
+  body.appendChild(el('div', 'rgroup', 'Malayalam'));
+  const o2 = el('div', 'opts'); body.appendChild(o2);
+  [{ id: 'same', ml: 'ഹോമിലേതു തന്നെ', name: 'Same as home' }].concat(ML_FONTS).forEach(f => { const r = el('div', 'fontrow' + ((opts.wMl || 'same') === f.id ? ' on' : '')); const n = el('span', 'fn ml', f.ml); if (f.id !== 'same') n.style.fontFamily = "'ML-" + f.id + "'"; r.append(n, el('span', 'fk', f.name)); r.onclick = () => { opts.wMl = f.id; saveAll(); applyFonts(); o2.querySelectorAll('.fontrow').forEach(x => x.classList.toggle('on', x === r)); }; o2.appendChild(r); });
+}
+
+/* ---------- font size balance: every font measured, then scaled to match Inter / Manjari ---------- */
+const fontScale = store.get('fontScale', {});   // family -> size-adjust
+async function balanceFonts() {
+  const want = [...EN_FONTS.filter(f => !f.system).map(f => ['EN-' + f.id, 'x', `fonts/en/${f.file}-latin-400-normal.woff2`]),
+    ...ML_FONTS.map(f => ['ML-' + f.id, 'ക', `fonts/ml/${f.files[0][0]}.woff2`])].filter(([fam]) => !(fam in fontScale));
+  if (!want.length) return;
+  const cv = document.createElement('canvas').getContext('2d');
+  const h = (fam, ch) => { cv.font = '100px "' + fam + '"'; const m = cv.measureText(ch); return m.actualBoundingBoxAscent + m.actualBoundingBoxDescent; };
+  for (const [fam, ch, url] of want) {
+    try {
+      const probe = '__m_' + fam;
+      const ff = new FontFace(probe, `url(${url})`); await ff.load(); document.fonts.add(ff);
+      fontScale[fam] = h(probe, ch);
+      document.fonts.delete(ff);
+    } catch (e) { fontScale[fam] = 0; }
+  }
+  store.set('fontScale', fontScale);
+  defineBalancedFonts();
+}
+function defineBalancedFonts() {
+  const refEN = fontScale['EN-inter'], refML = fontScale['ML-manjari'];
+  if (!refEN || !refML) return;
+  let css = '';
+  EN_FONTS.filter(f => !f.system).forEach(f => { const v = fontScale['EN-' + f.id]; if (!v) return; const adj = Math.max(0.82, Math.min(1.25, refEN / v));
+    f.w.forEach(w => { css += `@font-face{font-family:'EN-${f.id}';font-weight:${w};font-display:swap;src:url(fonts/en/${f.file}-latin-${w}-normal.woff2) format('woff2');size-adjust:${(adj * 100).toFixed(1)}%}\n`; }); });
+  ML_FONTS.forEach(f => { const v = fontScale['ML-' + f.id]; if (!v) return; const adj = Math.max(0.8, Math.min(1.3, refML / v));
+    css += `@font-face{font-family:'ML-${f.id}';font-weight:100 900;font-display:swap;src:url(fonts/ml/${f.files[0][0]}.woff2) format('woff2');unicode-range:${ML_RANGE};size-adjust:${(adj * 100).toFixed(1)}%}\n`; });
+  let st = document.getElementById('balanced'); if (!st) { st = document.createElement('style'); st.id = 'balanced'; document.head.appendChild(st); }
+  st.textContent = css;
+}
+/* widget fonts ride on the same families */
+const _applyFonts = applyFonts;
+applyFonts = function () {
+  _applyFonts();
+  const en = opts.wEn && opts.wEn !== 'same' ? enFamily(opts.wEn) : null, ml = opts.wMl && opts.wMl !== 'same' ? `'ML-${opts.wMl}'` : null;
+  const R = document.documentElement.style;
+  if (en || ml) R.setProperty('--wfont', `${en || enFamily(opts.enFont)}, ${ml || `'ML-${opts.mlFont}'`}, system-ui, sans-serif`); else R.removeProperty('--wfont');
+};
+
+/* ---------- area units for the converter ---------- */
+const AREA = { m2: 1, ha: 10000, km2: 1e6, acre: 4046.8564224, cent: 40.468564224, are: 100, sqft: 0.09290304, sqyd: 0.83612736, guntha: 101.17141056 };
+const AREA_ALIAS = { ha: 'ha', hectare: 'ha', hectares: 'ha', sqm: 'm2', m2: 'm2', 'm²': 'm2', 'sq m': 'm2', 'sq.m': 'm2', sqmt: 'm2', km2: 'km2', 'km²': 'km2', sqkm: 'km2',
+  acre: 'acre', acres: 'acre', ac: 'acre', cent: 'cent', cents: 'cent', are: 'are', ares: 'are', sqft: 'sqft', 'sq ft': 'sqft', ft2: 'sqft', 'ft²': 'sqft', 'sq.ft': 'sqft', sqyd: 'sqyd', 'sq yd': 'sqyd', yd2: 'sqyd', guntha: 'guntha', gunta: 'guntha' };
+const AREA_LABEL = { m2: 'm²', ha: 'ha', km2: 'km²', acre: 'acres', cent: 'cents', are: 'ares', sqft: 'sq ft', sqyd: 'sq yd', guntha: 'guntha' };
+const AREA_DEFAULT = { ha: ['m2', 'acre', 'cent'], m2: ['ha', 'sqft', 'cent'], km2: ['ha', 'acre'], acre: ['m2', 'ha', 'cent'], cent: ['m2', 'sqft', 'ha'], are: ['m2', 'cent'], sqft: ['m2', 'cent'], sqyd: ['m2', 'sqft'], guntha: ['m2', 'cent', 'acre'] };
+const _convert = convert;
+convert = function (raw) {
+  const t = raw.trim().toLowerCase().replace(/,(?=\d{3}\b)/g, '');
+  const m = t.match(/^(\d+(?:\.\d+)?)\s*([a-z²\. ]+?)(?:\s+(?:to|in)\s+([a-z²\. ]+))?$/);
+  if (m && AREA_ALIAS[m[2].trim()] && (!m[3] || AREA_ALIAS[m[3].trim()])) {
+    const v = parseFloat(m[1]), from = AREA_ALIAS[m[2].trim()], tos = m[3] ? [AREA_ALIAS[m[3].trim()]] : AREA_DEFAULT[from];
+    return tos.map(to => { const out = v * AREA[from] / AREA[to]; return { big: fmtNum(out) + ' ' + AREA_LABEL[to], copy: String(+out.toFixed(4)) }; });
+  }
+  return _convert(raw);
+};
+
+/* ---------- first launch: offer to restore ---------- */
+function firstRunOffer() {
+  if (!window.__freshInstall) return;
+  setTimeout(() => openSheet(sh => {
+    sh.appendChild(el('h3', '', 'Welcome to Buddha'));
+    sh.appendChild(el('div', 'sub', 'Bring back your app names, home list and settings from a backup file?'));
+    const b = el('div', 'btn-row'); const no = el('button', 'btn', 'Start fresh'); const yes = el('button', 'btn pri', 'Restore from a file');
+    no.onclick = closeSheet; yes.onclick = () => { closeSheet(); A.openBackup(); };
+    b.append(no, yes); sh.appendChild(b);
+  }), 900);
+}
+
+/* ---------- wiring ---------- */
+(() => {
+  // left screen: swipe left (or back) closes it
+  let x0 = 0, y0 = 0;
+  const L = $('left');
+  L.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  L.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.4) closeLeft(); }, { passive: true });
+  // settings pages: swipe right goes back
+  const S = $('settings');
+  S.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  S.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (x0 < 60 && dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) popPage(); }, { passive: true });
+  const _onBack = window.onBack;
+  window.onBack = () => {
+    if (document.body.classList.contains('sheet-open')) return closeSheet();
+    if (settingsOpen()) return popPage();
+    if (document.body.classList.contains('left-open')) return closeLeft();
+    return _onBack();
+  };
+  const _onHome = window.onHome;
+  window.onHome = () => { closeSettings(); closeLeft(); return _onHome(); };
+  const _onResume = window.onResume;
+  window.onResume = () => { _onResume(); maybeAutoBackup(); };
+  // the app-list entry for the launcher itself shows the logo with a gear
+  const _icon = icon;
+  icon = function (a, size) { if (a.pkg === 'stilla:settings') return logoEl(true); return _icon(a, size); };
+  apps.forEach(a => { if (a.pkg === 'stilla:settings') a.label = 'Buddha'; });
+  const _loadApps = loadApps;
+  loadApps = function () { _loadApps(); apps.forEach(a => { if (a.pkg === 'stilla:settings') a.label = 'Buddha'; }); };
+  if (fontScale['EN-inter']) defineBalancedFonts();
+  setTimeout(balanceFonts, 1500);
+  applyFonts();
+  firstRunOffer();
+  maybeAutoBackup();
+})();

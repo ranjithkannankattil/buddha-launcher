@@ -66,7 +66,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
 
-    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4, REQ_IMAGE = 5, REQ_IMAGES = 6;
+    private static final int REQ_LOCATION = 1, REQ_CONTACTS = 2, REQ_BIND = 3, REQ_CONFIG = 4, REQ_IMAGE = 5, REQ_IMAGES = 6, REQ_SAVE = 7, REQ_OPEN = 8;
     private static final int HOST_ID = 0x5714;
 
     private FrameLayout root;
@@ -473,6 +473,17 @@ public class MainActivity extends Activity {
                 final Uri uri = data.getData();
                 new Thread(() -> saveWallpaper(uri)).start();
             }
+        } else if (requestCode == REQ_SAVE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && pendingBackup != null) {
+                try { writeUri(data.getData(), pendingBackup); Toast.makeText(this, "Backup saved", Toast.LENGTH_SHORT).show(); }
+                catch (Exception e) { Toast.makeText(this, "Couldn't save the backup", Toast.LENGTH_SHORT).show(); }
+            }
+            pendingBackup = null;
+        } else if (requestCode == REQ_OPEN) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try { js("window.onBackupLoaded && window.onBackupLoaded(" + JSONObject.quote(readUri(data.getData())) + ")"); }
+                catch (Exception e) { Toast.makeText(this, "Couldn't read that file", Toast.LENGTH_SHORT).show(); }
+            }
         } else if (requestCode == REQ_IMAGES) {
             if (resultCode == RESULT_OK && data != null) {
                 final List<Uri> uris = new ArrayList<>();
@@ -549,6 +560,60 @@ public class MainActivity extends Activity {
         b.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, hDp);
         b.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, hDp);
         try { awm.updateAppWidgetOptions(id, b); } catch (Exception ignored) { }
+    }
+
+    static String drawableToBase64(Drawable d, int size) {
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        d.setBounds(0, 0, size, size);
+        d.draw(c);
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        bmp.compress(Bitmap.CompressFormat.PNG, 100, bos);
+        bmp.recycle();
+        return Base64.encodeToString(bos.toByteArray(), Base64.NO_WRAP);
+    }
+
+    // ------------------------------------------------------------ backups (a file you keep)
+
+    private String pendingBackup;
+
+    private void writeUri(Uri uri, String text) throws Exception {
+        try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+            out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
+    private String readUri(Uri uri) throws Exception {
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384]; int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            return bos.toString("UTF-8");
+        }
+    }
+
+    /** Weekly copy into Downloads/Buddha (MediaStore, no permission needed), keeping the newest five. */
+    private void autoBackupToDownloads(String json) {
+        try {
+            android.content.ContentResolver cr = getContentResolver();
+            Uri col = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            String name = "buddha-backup-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".json";
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/Buddha");
+            Uri u = cr.insert(col, v);
+            if (u != null) writeUri(u, json);
+            // keep the newest five of our own backups
+            String[] proj = {android.provider.MediaStore.MediaColumns._ID};
+            try (Cursor c = cr.query(col, proj, android.provider.MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ? AND " + android.provider.MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?",
+                    new String[]{"Download/Buddha%", "buddha-backup-%"}, android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+                int i = 0;
+                while (c != null && c.moveToNext()) {
+                    if (++i > 5) cr.delete(android.content.ContentUris.withAppendedId(col, c.getLong(0)), null, null);
+                }
+            }
+        } catch (Exception ignored) { }
     }
 
     // ------------------------------------------------------------ background photo
@@ -864,6 +929,10 @@ public class MainActivity extends Activity {
                     o.put("id", si.getId());
                     CharSequence l = si.getShortLabel() != null ? si.getShortLabel() : si.getLongLabel();
                     o.put("label", l == null ? si.getId() : l.toString());
+                    try {
+                        Drawable d = la.getShortcutIconDrawable(si, getResources().getDisplayMetrics().densityDpi);
+                        if (d != null) o.put("icon", drawableToBase64(d, 72));
+                    } catch (Exception ignored) { }
                     out.put(o);
                 }
             } catch (Exception ignored) { }
@@ -1029,6 +1098,49 @@ public class MainActivity extends Activity {
                     g.setType("image/*");
                     g.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                     startActivityForResult(g, REQ_IMAGES);
+                }
+            });
+        }
+
+        // ---------- backups ----------
+        @JavascriptInterface
+        public void saveBackup(String json, String filename) {
+            runOnUiThread(() -> {
+                pendingBackup = json;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("application/json");
+                i.putExtra(Intent.EXTRA_TITLE, filename);
+                startActivityForResult(i, REQ_SAVE);
+            });
+        }
+
+        @JavascriptInterface
+        public void openBackup() {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                startActivityForResult(i, REQ_OPEN);
+            });
+        }
+
+        @JavascriptInterface
+        public void autoBackup(String json) { new Thread(() -> autoBackupToDownloads(json)).start(); }
+
+        // ---------- Google Keep: open straight on a new text note ----------
+        @JavascriptInterface
+        public void keepNewNote() {
+            runOnUiThread(() -> {
+                Intent[] tries = {
+                    new Intent("com.google.android.gms.actions.CREATE_NOTE").setPackage("com.google.android.keep"),
+                    new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "").setPackage("com.google.android.keep"),
+                    getPackageManager().getLaunchIntentForPackage("com.google.android.keep"),
+                    new Intent(Intent.ACTION_VIEW, Uri.parse("https://keep.new"))
+                };
+                for (Intent i : tries) {
+                    if (i == null) continue;
+                    try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); return; } catch (Exception ignored) { }
                 }
             });
         }

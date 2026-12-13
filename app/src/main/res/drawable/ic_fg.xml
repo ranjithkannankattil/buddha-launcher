@@ -1,6 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="@color/ink" android:strokeWidth="3.2" android:strokeLineCap="round"
-        android:pathData="M40,46 L68,46 M40,54 L62,54 M40,62 L66,62" />
+    <!-- Bodhi (peepal) leaf: heart-shaped blade with a long drip tip, midrib and stalk -->
+    <path android:strokeColor="@color/ink" android:strokeWidth="2.6" android:strokeLineJoin="round" android:strokeLineCap="round"
+        android:pathData="M54,37 C47,31 35,33 35,46 C35,58 46,66 52,76 L54,84 L56,76 C62,66 73,58 73,46 C73,33 61,31 54,37 Z" />
+    <path android:strokeColor="@color/ink" android:strokeWidth="2.2" android:strokeLineCap="round"
+        android:pathData="M54,30 L54,78" />
 </vector>
