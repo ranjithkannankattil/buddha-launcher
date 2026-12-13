@@ -143,6 +143,7 @@ function buildSettings(body, titleEl) {
   srow(c, { icon: 'grid', title: 'App icons', value: { off: 'Off', themed: 'Themed', original: 'Original' }[opts.icons] + (opts.icons !== 'off' ? (opts.iconsIn === 'home' ? ' · home only' : ' · everywhere') : ''), onClick: () => pushPage(iconsPage) });
 
   c = section(body, 'Home');
+  srow(c, { icon: 'grid', title: 'Card layout', keys: 'cards modular minimal', toggle: toggle(() => opts.homeCards !== false, v => { opts.homeCards = v; applyCards(); }) });
   srow(c, { icon: 'cloud', title: 'Weather & city', value: opts.weather ? ((opts.wxCity && opts.wxCity.name) || 'Phone location') : 'Off', onClick: () => pushPage(weatherPage) });
   srow(c, { icon: 'clock', title: '24-hour clock', toggle: toggle(() => opts.h24, v => { opts.h24 = v; tick(); clocksText = ''; renderClocks(); }) });
   srow(c, { icon: 'cal', title: 'Malayalam date', keys: 'kollavarsham', toggle: toggle(() => opts.mlCal, v => { opts.mlCal = v; dateKey = ''; renderDateLines(); }) });
@@ -576,4 +577,18 @@ function firstRunOffer() {
   applyFonts();
   firstRunOffer();
   maybeAutoBackup();
+})();
+
+/* ---------- modular cards on home ---------- */
+function applyCards() { document.body.classList.toggle('cards', opts.homeCards !== false); }
+(function cardsInit() {
+  const clock = $('clock'), hero = el('div', 'hero');
+  hero.id = 'hero';
+  ['time', 'wx', 'date', 'dateRow2'].forEach(() => {});
+  const top = clock.querySelector('.toprow');
+  clock.insertBefore(hero, top);
+  [top, $('date'), $('dateRow2')].forEach(n => hero.append(n));
+  applyCards();
+  document.body.classList.add('boot');
+  setTimeout(() => document.body.classList.remove('boot'), 1400);
 })();

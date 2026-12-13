@@ -503,3 +503,29 @@ body.away-r #home{transform:translateX(22%);opacity:0;pointer-events:none}
 .left-head{font-size:30px}.wt{font-size:14px}.dpos{font-size:12.5px}
 .drawer-head{font-size:30px}.drawer-head .muted{font-size:13.5px}.sec{font-size:12.5px}.row .tag{font-size:11px}
 .time{font-size:calc(68px * var(--fs))}.fav{font-size:calc(23px * var(--fs))}.fav.kid{font-size:calc(18px * var(--fs))}
+
+/* v4: modular cards on home */
+.cards .clock{display:flex;flex-direction:column;gap:10px}
+.cards .hero,.cards .clocks,.cards .hol,.cards .st,.cards .media.on{background:var(--tone);border-radius:28px;transition:transform .45s var(--spring),background .3s}
+.cards .hero{padding:20px 22px 18px}
+.cards .hero .time{font-size:calc(60px * var(--fs));line-height:1}
+.cards .glance{margin-top:0;padding-top:0;border-top:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cards .glance > :empty{display:none}
+.cards .clocks{grid-column:1/-1;padding:14px 18px;border-radius:24px}
+.cards .hol{padding:14px 16px;border-radius:24px;display:flex;flex-direction:column;justify-content:center;gap:6px;min-width:0}
+.cards .hol .holrow{flex-wrap:wrap;gap:2px 8px}
+.cards .hol .holrow .hw{min-width:0}
+.cards .st{padding:14px 16px;border-radius:24px;display:flex;align-items:center;line-height:1.35;color:var(--ink2)}
+.cards .glance:has(.st:empty) .hol,.cards .glance:has(.hol:empty) .st{grid-column:1/-1}
+.cards .media.on{margin-top:0;border:0;border-radius:24px;padding:8px 6px 8px 18px}
+.cards .hero:active,.cards .clocks:active,.cards .hol:active,.cards .st:active,.cards .media.on:active{transform:scale(.975);background:var(--tone2)}
+.cards .favs{margin-top:6px}
+body.cards.has-wall .hero,body.cards.has-wall .clocks,body.cards.has-wall .hol,body.cards.has-wall .st,body.cards.has-wall .media.on{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+@keyframes cardIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+body.cards.boot .hero,body.cards.boot .glance > *,body.cards.boot .media.on{animation:cardIn .7s var(--spring) both}
+body.cards.boot .clocks{animation-delay:.06s}body.cards.boot .hol{animation-delay:.12s}body.cards.boot .st{animation-delay:.16s}body.cards.boot .media.on{animation-delay:.2s}
+@media (prefers-reduced-motion:reduce){body.cards.boot *{animation:none!important}}
+.cards .glance{grid-template-columns:minmax(0,1fr) auto}
+.cards .st{max-width:118px;font-size:calc(12.5px * var(--fs))}
+.cards .hol .holrow{flex-wrap:nowrap}
+.cards .hol .holrow .hw{min-width:46px}
