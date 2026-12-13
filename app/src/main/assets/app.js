@@ -686,17 +686,19 @@ function folderRow(id, f, i) {
   return wrap;
 }
 /* horizontal swipe on an app name: right = notification preview, left = the app's chosen shortcut */
+let pageSwipe = false;   // set by the home gesture when a sideways swipe on a row should move the page instead
 function swipeRow(r, onRight, onLeft) {
   let x0 = 0, y0 = 0, dx = 0, horiz = false;
   r.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = false; r.style.transition = 'none'; }, { passive: true });
   r.addEventListener('touchmove', e => {
+    if (pageSwipe) { r.style.transform = ''; return; }
     dx = e.touches[0].clientX - x0; const dy = e.touches[0].clientY - y0;
     if (!horiz && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.3) horiz = true;
     if (horiz) r.style.transform = 'translateX(' + Math.max(-70, Math.min(70, dx * 0.4)).toFixed(1) + 'px)';
   }, { passive: true });
   const end = () => {
     r.style.transition = 'transform .45s cubic-bezier(.34,1.56,.64,1)'; r.style.transform = '';
-    if (!horiz) return;
+    if (!horiz || pageSwipe) { horiz = false; return; }
     rowSwiped = true;
     if (dx > 60) { A.tick(); onRight(); } else if (dx < -60) { A.tick(); onLeft(); }
     horiz = false;
@@ -1087,21 +1089,27 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
   const favsScrolls = e => { const f = e.target.closest && e.target.closest('.favs'); return f && f.scrollHeight > f.clientHeight + 2 && f.scrollTop + f.clientHeight < f.scrollHeight - 2; };
   const still = (...els) => els.forEach(x => { x.style.transition = 'none'; });
   const loose = (...els) => els.forEach(x => { x.style.transition = ''; x.style.transform = ''; });
+  let rowPkg = null, lastX = 0, lastY = 0, lastT = 0, vx = 0, vy = 0;
   h.addEventListener('touchstart', e => {
-    on = true; lock = null; dir = ''; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
-    allowH = !(e.target.closest && e.target.closest('.fav-wrap, #media, .preview'));
+    on = true; lock = null; dir = ''; pageSwipe = false; x0 = lastX = e.touches[0].clientX; y0 = lastY = e.touches[0].clientY; t0 = lastT = Date.now(); vx = vy = 0;
+    const row = e.target.closest && e.target.closest('.fav[data-pkg]'); rowPkg = row ? row.dataset.pkg : null;
+    allowH = !(e.target.closest && e.target.closest('#media, .preview'));
     if (favsScrolls(e)) lock = 'x';
   }, { passive: true });
   h.addEventListener('touchmove', e => {
     if (!on || lock === 'x' || rowSwiped || document.body.classList.contains('away')) return;
-    const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0, now = Date.now();
+    if (now > lastT) { vx = 0.6 * vx + 0.4 * (t.clientX - lastX) / (now - lastT); vy = 0.6 * vy + 0.4 * (t.clientY - lastY) / (now - lastT); }   // finger speed near the end, px/ms
+    lastX = t.clientX; lastY = t.clientY; lastT = now;
     if (!lock) {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       if (Math.abs(dy) > Math.abs(dx) * 1.2) { lock = dy < 0 ? 'v' : 'x'; if (lock === 'v') { renderDrawer(); still($('drawer'), h); } }
       else if (allowH) {
         dir = dx > 0 ? 'L' : 'R';
         if (dir === 'R' && opts.newsOn === false) { lock = 'x'; return; }
-        lock = 'h'; if (dir === 'L') renderLeft(); else loadNews(false);
+        // on an app row: its own swipe wins only if it has something to do (a chosen action, or notifications to preview)
+        if (rowPkg && ((dir === 'R' && opts.swipe[rowPkg]) || (dir === 'L' && opts.notifDots && notifs[rowPkg]))) { lock = 'x'; return; }
+        pageSwipe = true; lock = 'h'; if (dir === 'L') renderLeft(); else loadNews(false);
         still($(dir === 'L' ? 'left' : 'right'), h);
       } else lock = 'x';
       if (lock === 'x') return;
@@ -1116,25 +1124,28 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
       else { const x = Math.min(0, dx); $('right').style.transform = 'translateX(' + (W + x).toFixed(1) + 'px)'; h.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; }
     }
   }, { passive: true });
-  h.addEventListener('touchend', e => {
+  const finish = e => {
     if (!on) return; on = false;
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, ms = Math.max(1, Date.now() - t0);
+    const t = (e.changedTouches && e.changedTouches[0]) || { clientX: lastX, clientY: lastY }, dx = t.clientX - x0, dy = t.clientY - y0, ms = Math.max(1, Date.now() - t0);
+    setTimeout(() => { pageSwipe = false; }, 0);
     if (lock === 'v') {
-      const go = -dy > innerHeight * 0.2 || (-dy > 30 && -dy / ms > 0.45);
+      const go = -dy > innerHeight * 0.16 || (-dy > 24 && -vy > 0.3);
       loose($('drawer'), h); lock = null;
       if (go) openDrawer();
       return;
     }
     if (lock === 'h') {
-      const go = Math.abs(dx) > innerWidth * 0.28 || (Math.abs(dx) > 30 && Math.abs(dx) / ms > 0.45);
+      const go = Math.abs(dx) > innerWidth * 0.25 || (Math.abs(dx) > 24 && Math.abs(vx) > 0.3 && Math.sign(vx) === Math.sign(dx));
       loose($(dir === 'L' ? 'left' : 'right'), h); lock = null;
       if (go) dir === 'L' ? openLeft() : openRight();
       return;
     }
     if (rowSwiped) { rowSwiped = false; return; }
-    if (ms > 600) return;
+    if (ms > 600 || e.type === 'touchcancel') return;
     if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
-  }, { passive: true });
+  };
+  h.addEventListener('touchend', finish, { passive: true });
+  h.addEventListener('touchcancel', finish, { passive: true });   // never leave a screen half-way
   // long-press on empty space opens settings
   let lt = null, lx = 0, ly = 0;
   h.addEventListener('pointerdown', e => { if (e.target.closest('.fav, .preview, #media, #clocks, #st, #mlDate')) return; lx = e.clientX; ly = e.clientY; lt = setTimeout(settingsSheet, 520); });

@@ -792,3 +792,8 @@ body.drawer .sheet-full{transform:none}
 body.has-wall .uphint{color:var(--wink)}
 @keyframes upbob{0%,60%,100%{transform:none;opacity:1}30%{transform:translateY(-5px);opacity:.6}}
 @media (prefers-reduced-motion:reduce){.uphint svg{animation:none}}
+
+/* home handles its own swipes: the browser must not take over the gesture half-way (that left screens stuck between pages) */
+#home{touch-action:none}
+#home .favs.scrolls{touch-action:pan-y}
+.left,.right{touch-action:pan-y}

@@ -604,13 +604,15 @@ function sideDrag(S, sign, close) {
     S.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
     h.style.transform = 'translateX(' + (x - sign * W).toFixed(1) + 'px)';
   }, { passive: true });
-  S.addEventListener('touchend', e => {
+  const end = e => {
     if (lock !== 'h') return; lock = null;
-    const dx = e.changedTouches[0].clientX - x0, ms = Math.max(1, Date.now() - t0);
-    const go = Math.abs(dx) > innerWidth * 0.28 || (Math.abs(dx) > 30 && Math.abs(dx) / ms > 0.45);
+    const dx = ((e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : x0) - x0, ms = Math.max(1, Date.now() - t0);
+    const go = Math.abs(dx) > innerWidth * 0.25 || (Math.abs(dx) > 24 && Math.abs(dx) / ms > 0.3);
     S.style.transition = ''; S.style.transform = ''; h.style.transition = ''; h.style.transform = '';
     if (go) close();
-  }, { passive: true });
+  };
+  S.addEventListener('touchend', end, { passive: true });
+  S.addEventListener('touchcancel', end, { passive: true });
 }
 /* ---------- wiring ---------- */
 (() => {
@@ -929,3 +931,5 @@ function mlNamesPage(body, t) {
 }
 
 $('upHint').onclick = () => openDrawer();
+{ const fs = () => { const f = $('favs'); f.classList.toggle('scrolls', f.scrollHeight > f.clientHeight + 2); };
+  const _rf2 = renderFavs; renderFavs = function () { const o = _rf2.apply(this, arguments); fs(); return o; }; addEventListener('resize', fs); fs(); }
