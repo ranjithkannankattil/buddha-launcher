@@ -775,3 +775,20 @@ body.away-l #home{transform:translateX(-22%);opacity:0;pointer-events:none}
 .rmlist > .note.small{margin:4px 18px 14px}
 .rmlist .sp-row .chev{display:none}
 .rmlist .sp-row::after{content:"×";font-size:22px;line-height:1;color:var(--label);width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--tone2);flex:none}
+
+/* pages slide as one: home moves with the screen that comes in */
+#home{transition:transform .46s var(--ease),opacity .3s}
+body.away #home{transform:translateY(-100%);opacity:1}
+body.away-r #home{transform:translateX(100%);opacity:1}
+body.away-l #home{transform:translateX(-100%);opacity:1}
+body.searching #home{transform:translateY(-14px);opacity:0}
+.left{transform:translateX(-100%)}.right{transform:translateX(100%)}
+body.left-open .left,body.right-open .right{transform:none}
+.sheet-full{transform:translateY(calc(100% + 84px))}
+body.drawer .sheet-full{transform:none}
+/* swipe-up hint */
+.uphint{all:unset;position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:56px;height:22px;display:grid;place-items:center;color:var(--label);opacity:.55;cursor:pointer}
+.uphint svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;animation:upbob 2.4s var(--ease) 1.2s 3}
+body.has-wall .uphint{color:var(--wink)}
+@keyframes upbob{0%,60%,100%{transform:none;opacity:1}30%{transform:translateY(-5px);opacity:.6}}
+@media (prefers-reduced-motion:reduce){.uphint svg{animation:none}}

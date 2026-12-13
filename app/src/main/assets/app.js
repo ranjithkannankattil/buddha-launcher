@@ -1053,9 +1053,9 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     const dy = e.touches[0].clientY - y0;
     if (edge === 1 && dy > 0) {          // at the top, pulling down: the sheet follows the finger
       pull = dy; t1 = Date.now();
-      const d = $('drawer'), hm = $('home'), k = Math.min(1, dy / (innerHeight * 0.45));
-      d.style.transition = 'none'; d.style.transform = 'translateY(' + dy.toFixed(1) + 'px)';
-      hm.style.transition = 'none'; hm.style.opacity = k.toFixed(3); hm.style.transform = 'translateY(' + (-18 * (1 - k)).toFixed(1) + 'px) scale(' + (0.985 + 0.015 * k).toFixed(4) + ')';
+      const d = $('drawer'), hm = $('home');
+      d.style.transition = 'none'; d.style.transform = 'translateY(' + (dy * (hm.offsetHeight + 84) / hm.offsetHeight).toFixed(1) + 'px)';
+      hm.style.transition = 'none'; hm.style.transform = 'translateY(' + (dy - hm.offsetHeight).toFixed(1) + 'px)';
       return;
     }
     if (edge === -1 && dy < 0) {
@@ -1071,7 +1071,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     const d = $('drawer');
     if (edge === 1 && d.style.transform) {
       const v = pull / Math.max(1, Date.now() - t0);         // px per ms
-      const hm = $('home'); d.style.transition = ''; d.style.transform = ''; hm.style.transition = ''; hm.style.opacity = ''; hm.style.transform = '';
+      const hm = $('home'); d.style.transition = ''; d.style.transform = ''; hm.style.transition = ''; hm.style.transform = '';
       if (pull > 110 || (pull > 30 && v > 0.45)) closeDrawer();
     }
     y0 = null; edge = 0; pull = 0;
@@ -1080,38 +1080,60 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
   L.addEventListener('touchcancel', release, { passive: true });
 })();
 
-/* ---------- home gestures ---------- */
+/* ---------- home gestures: home and the screen coming in move together under the finger ---------- */
 (() => {
-  let x0 = 0, y0 = 0, t0 = 0, on = false;
+  let x0 = 0, y0 = 0, t0 = 0, on = false, lock = null, dir = '', allowH = true;
   const h = $('home');
-  let lock = null;   // 'v' once the finger is clearly moving vertically up, 'x' otherwise
   const favsScrolls = e => { const f = e.target.closest && e.target.closest('.favs'); return f && f.scrollHeight > f.clientHeight + 2 && f.scrollTop + f.clientHeight < f.scrollHeight - 2; };
-  h.addEventListener('touchstart', e => { on = true; lock = null; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); if (favsScrolls(e)) lock = 'x'; }, { passive: true });
+  const still = (...els) => els.forEach(x => { x.style.transition = 'none'; });
+  const loose = (...els) => els.forEach(x => { x.style.transition = ''; x.style.transform = ''; });
+  h.addEventListener('touchstart', e => {
+    on = true; lock = null; dir = ''; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now();
+    allowH = !(e.target.closest && e.target.closest('.fav-wrap, #media, .preview'));
+    if (favsScrolls(e)) lock = 'x';
+  }, { passive: true });
   h.addEventListener('touchmove', e => {
     if (!on || lock === 'x' || rowSwiped || document.body.classList.contains('away')) return;
     const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-    if (!lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = (dy < 0 && Math.abs(dy) > Math.abs(dx) * 1.2) ? 'v' : 'x'; if (lock === 'v') renderDrawer(); }
-    if (lock !== 'v') return;
-    const H = innerHeight, d = $('drawer');
-    d.style.transition = 'none'; d.style.transform = 'translateY(' + Math.max(0, H + dy).toFixed(1) + 'px)';
-    const k = Math.min(1, -dy / (H * 0.45)); h.style.transition = 'none'; h.style.opacity = (1 - k).toFixed(3);
+    if (!lock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.2) { lock = dy < 0 ? 'v' : 'x'; if (lock === 'v') { renderDrawer(); still($('drawer'), h); } }
+      else if (allowH) {
+        dir = dx > 0 ? 'L' : 'R';
+        if (dir === 'R' && opts.newsOn === false) { lock = 'x'; return; }
+        lock = 'h'; if (dir === 'L') renderLeft(); else loadNews(false);
+        still($(dir === 'L' ? 'left' : 'right'), h);
+      } else lock = 'x';
+      if (lock === 'x') return;
+    }
+    if (lock === 'v') {
+      const Hh = h.offsetHeight, y = Math.min(0, dy);
+      $('drawer').style.transform = 'translateY(' + Math.max(0, (Hh + 84) * (1 + y / Hh)).toFixed(1) + 'px)';   // starts hidden below the search bar, meets home's edge
+      h.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
+    } else {
+      const W = innerWidth;
+      if (dir === 'L') { const x = Math.max(0, dx); $('left').style.transform = 'translateX(' + (x - W).toFixed(1) + 'px)'; h.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; }
+      else { const x = Math.min(0, dx); $('right').style.transform = 'translateX(' + (W + x).toFixed(1) + 'px)'; h.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; }
+    }
   }, { passive: true });
   h.addEventListener('touchend', e => {
     if (!on) return; on = false;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, ms = Math.max(1, Date.now() - t0);
     if (lock === 'v') {
-      const t = e.changedTouches[0], dy = t.clientY - y0, v = -dy / Math.max(1, Date.now() - t0), d = $('drawer');
-      d.style.transition = ''; lock = null; h.style.transition = ''; h.style.opacity = '';
-      if (-dy > innerHeight * 0.22 || (-dy > 30 && v > 0.45)) { openDrawer(); d.style.transform = ''; }
-      else d.style.transform = '';
+      const go = -dy > innerHeight * 0.2 || (-dy > 30 && -dy / ms > 0.45);
+      loose($('drawer'), h); lock = null;
+      if (go) openDrawer();
+      return;
+    }
+    if (lock === 'h') {
+      const go = Math.abs(dx) > innerWidth * 0.28 || (Math.abs(dx) > 30 && Math.abs(dx) / ms > 0.45);
+      loose($(dir === 'L' ? 'left' : 'right'), h); lock = null;
+      if (go) dir === 'L' ? openLeft() : openRight();
       return;
     }
     if (rowSwiped) { rowSwiped = false; return; }
-    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0, fast = Date.now() - t0 < 600;
-    if (!fast) return;
-    if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) openLeft();
-    else if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.4 && opts.newsOn !== false) openRight();
-    else if (dy < -70 && Math.abs(dy) > Math.abs(dx) * 1.4) openDrawer();
-    else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
+    if (ms > 600) return;
+    if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
   }, { passive: true });
   // long-press on empty space opens settings
   let lt = null, lx = 0, ly = 0;

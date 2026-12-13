@@ -77,13 +77,14 @@ function pushPage(build, title) {
   if (!settingsOpen()) document.body.classList.add('settings-open');
   A.tick && A.tick();
 }
+let newsReturn = false;   // news settings opened from the News screen: back goes back to News
 function popPage() {
   const top = stack.pop(); if (!top) return;
   top.page.classList.remove('in'); top.page.classList.add('out');
   setTimeout(() => top.page.remove(), 420);
   const prev = stack[stack.length - 1];
   if (prev) { prev.page.classList.remove('under'); redraw(prev); }
-  else document.body.classList.remove('settings-open');
+  else { document.body.classList.remove('settings-open'); if (newsReturn) { newsReturn = false; loadNews(false); } }
 }
 function redraw(entry) {   // values on the page below may have changed
   const body = entry.page.querySelector('.sp-body'), st = body.scrollTop;
@@ -590,13 +591,33 @@ function firstRunOffer() {
   }), 900);
 }
 
+/* a side screen follows the finger back towards home; sign = the direction that closes it (-1 = to the left) */
+function sideDrag(S, sign, close) {
+  let x0 = 0, y0 = 0, t0 = 0, lock = null;
+  const h = $('home');
+  S.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); lock = null; }, { passive: true });
+  S.addEventListener('touchmove', e => {
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; lock = Math.abs(dx) > Math.abs(dy) * 1.2 && Math.sign(dx) === sign ? 'h' : 'x'; if (lock === 'h') { S.style.transition = 'none'; h.style.transition = 'none'; } }
+    if (lock !== 'h') return;
+    const W = innerWidth, x = sign < 0 ? Math.min(0, dx) : Math.max(0, dx);
+    S.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
+    h.style.transform = 'translateX(' + (x - sign * W).toFixed(1) + 'px)';
+  }, { passive: true });
+  S.addEventListener('touchend', e => {
+    if (lock !== 'h') return; lock = null;
+    const dx = e.changedTouches[0].clientX - x0, ms = Math.max(1, Date.now() - t0);
+    const go = Math.abs(dx) > innerWidth * 0.28 || (Math.abs(dx) > 30 && Math.abs(dx) / ms > 0.45);
+    S.style.transition = ''; S.style.transform = ''; h.style.transition = ''; h.style.transform = '';
+    if (go) close();
+  }, { passive: true });
+}
 /* ---------- wiring ---------- */
 (() => {
   // left screen: swipe left (or back) closes it
   let x0 = 0, y0 = 0;
   const L = $('left');
-  L.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  L.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.4) closeLeft(); }, { passive: true });
+  sideDrag(L, -1, closeLeft);
   // settings pages: swipe right goes back
   const S = $('settings');
   S.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -883,11 +904,9 @@ function newsPage(body, t) {
 }
 (() => {
   $('newsTune').appendChild(ico('tune')); $('newsRef').appendChild(ico('refresh'));
-  $('newsTune').onclick = () => { closeRight(); settingsSheet(); pushPage(newsPage); };
+  $('newsTune').onclick = () => { newsReturn = true; pushPage(newsPage); };
   $('newsRef').onclick = () => { loadNews(true); A.tick && A.tick(); };
-  let x0 = 0, y0 = 0; const R = $('right');
-  R.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  R.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; if (dx > 70 && Math.abs(dx) > Math.abs(dy) * 1.4) closeRight(); }, { passive: true });
+  sideDrag($('right'), 1, closeRight);
 })();
 
 /* All apps: if the list ever comes to rest a few pixels short of the top, settle it at the top */
@@ -908,3 +927,5 @@ function mlNamesPage(body, t) {
     srow(c, { title: own || autoML(a.label), value: a.label + (own ? ' · your name' : ''), keys: (a.label + ' ' + (own || autoML(a.label))).toLowerCase(), onClick: () => { closeSettings(); appSheet(a); } });
   });
 }
+
+$('upHint').onclick = () => openDrawer();
