@@ -671,3 +671,9 @@ body.has-wall .app-inner.cardlist.two .gcols{background-image:linear-gradient(co
 .app-inner.cardlist.two .gcols{min-height:44px}
 .app-inner.cardlist.two .row{padding-top:11px;padding-bottom:11px}
 .app-inner.cardlist.two .gcols{padding-left:34px;column-gap:28px}
+/* equal gap either side of the centre line; long names wrap */
+.app-inner.cardlist.two .gcols{padding-left:30px;padding-right:30px;column-gap:24px;background-size:1px calc(100% - 8px)}
+.app-inner.cardlist.two .row{padding-left:0;padding-right:0;line-height:1.25;align-items:center}
+.app-inner.two .row > span:not(.dot):not(.ph),body.fav2 .fav > span:not(.dot):not(.ph){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+body.fav2 .favs{column-gap:24px}
+body.fav2.cards .favs .fav{margin:0;padding-left:0;padding-right:0;line-height:1.25}
