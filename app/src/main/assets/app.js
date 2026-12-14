@@ -1,4 +1,4 @@
-/* Stilla — a quiet launcher. Native calls go through window.Android (MainActivity.java). */
+/* Buddha — a calm launcher. Native calls go through window.Android (MainActivity.java). */
 'use strict';
 window.__freshInstall = localStorage.getItem('stilla.opts') === null && localStorage.getItem('stilla.favs') === null;
 
@@ -35,9 +35,9 @@ let favs = store.get('favs', null);          // [pkg]
 let hidden = store.get('hidden', []);        // [pkg]
 let folders = store.get('folders', {});      // id -> { name, apps:[pkg] }; on home as 'folder:id'
 let notifs = {};                             // pkg -> { count, items }
-let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'kl', 'it', 'gb'], holCount: 2, iconTint: 'accent',
+let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, density: 'comfortable', wall: null, icons: false, h24: true, weather: true, enFont: 'inter', mlFont: 'manjari', mlCal: true, naal: true, weekNo: true, countries: ['in', 'kl'], holCount: 2, iconTint: 'accent',
   iconsIn: 'home', notifDots: true, media: true, screenTime: true, swipe: {}, currencies: ['EUR', 'GBP', 'INR', 'USD'],
-  clocks: ['Europe/London|Swansea', 'Asia/Kolkata|Kerala', 'America/Chicago|Houston', 'Asia/Shanghai|Qidong'],
+  clocks: [],
   focus: { on: false, apps: [], from: '09:00', to: '18:00', days: [1, 2, 3, 4, 5] }, wallDaily: null }, store.get('opts', {}));
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
@@ -61,7 +61,7 @@ function label(a) { const s = el('span', isML(nameOf(a)) ? 'ml' : '', nameOf(a))
 
 function loadApps() {
   apps = J(A.apps(), []);
-  apps.push({ label: 'Stilla', pkg: 'stilla:settings' });   // Stilla itself: opens its settings
+  apps.push({ label: 'Buddha', pkg: 'stilla:settings' });   // Buddha itself: opens its settings
   const pk = new Set(apps.map(a => a.pkg));
   if (!favs) {
     const pref = ['com.google.android.dialer', 'com.google.android.apps.messaging', 'com.whatsapp', 'com.android.chrome', 'com.google.android.gm', 'com.google.android.apps.maps', 'com.google.android.GoogleCamera', 'com.anthropic.claude'];
@@ -73,7 +73,7 @@ function loadApps() {
   Object.values(folders).forEach(f => { f.apps = f.apps.filter(p => pk.has(p)); });
 }
 const appBy = pkg => apps.find(a => a.pkg === pkg);
-const FEAT = Object.assign({ notif: true, usage: true }, A.features ? J(A.features(), {}) : {});
+const FEAT = Object.assign({ notif: true, usage: true, contacts: true, location: true }, A.features ? J(A.features(), {}) : {});
 
 /* ---------- long press ---------- */
 function press(node, onTap, onLong) {
@@ -189,7 +189,7 @@ function mlFontSheet() {
 /* ---------- colour themes (same palettes as Radio Velvet) ---------- */
 const THEMES = [
   // id, name, Malayalam, meaning, group, bg, ink, soft, accent
-  ['stilla', 'Stilla', 'നിശ്ചലം', 'Quiet', 'Quiet', '#F2F0EB', '#24272B', '#9A9C9C', '#5F7D72'],
+  ['stilla', 'Nishchalam', 'നിശ്ചലം', 'Quiet', 'Quiet', '#F2F0EB', '#24272B', '#9A9C9C', '#5F7D72'],
   ['velvet', 'Velvet', 'വെൽവെറ്റ്', 'Velvet', 'Elegant', '#F0EDE6', '#2A1424', '#6A6266', '#6B2D5C'],
   ['nilavu', 'Nilavu', 'നിലാവ്', 'Moonlight', 'Elegant', '#EEF0F4', '#14203A', '#5E6577', '#2B4C8C'],
   ['kaavu', 'Kaavu', 'കാവ്', 'Sacred grove', 'Elegant', '#EEF2EC', '#12321F', '#5B6A60', '#1F6B45'],
@@ -338,7 +338,7 @@ function wallSheet() {
     sh.appendChild(el('h3', '', 'Background'));
     const w = opts.wall;
     if (!w || !w.url) {
-      sh.appendChild(el('div', 'sub', 'Choose one photo, or several for a new one each day. Stilla looks at each and picks a text colour that stays readable.'));
+      sh.appendChild(el('div', 'sub', 'Choose one photo, or several for a new one each day. Buddha looks at each and picks a text colour that stays readable.'));
       const b = el('div', 'btn-row'); const pick = el('button', 'btn', 'One photo'); pick.onclick = () => { closeSheet(); A.pickImage(); };
       const many = el('button', 'btn pri', 'Daily photos'); many.onclick = () => { closeSheet(); A.pickImages(); }; b.append(pick, many); sh.appendChild(b);
       return;
@@ -594,7 +594,8 @@ async function weather(force) {
   const c = store.get('wx', null);
   if (c && c.text) renderWx(c.text);
   if (!force && c && Date.now() - c.at < 30 * 60000) return;
-  const loc = opts.wxCity || (opts.wxGps !== false && J(A.location(), null)) || { lat: 45.4642, lon: 9.19, name: 'Milan' };
+  const loc = opts.wxCity || (FEAT.location && opts.wxGps !== false && J(A.location(), null));
+  if (!loc) { renderWx('|Set your city|'); return; }   // no city yet: a gentle prompt instead of guessing
   try {
     const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code&timezone=auto');
     const j = await r.json();
@@ -943,7 +944,7 @@ function shortcutSheet(a) {
   const list = J(A.shortcuts(a.pkg), []);
   openSheet(sh => {
     sh.appendChild(el('h3', '', 'Swipe left on ' + nameOf(a)));
-    sh.appendChild(el('div', 'sub', list.length ? 'Choose what a left swipe opens. These are the shortcuts the app offers right now.' : 'This app offers no shortcuts. Stilla must be your home app to read them.'));
+    sh.appendChild(el('div', 'sub', list.length ? 'Choose what a left swipe opens. These are the shortcuts the app offers right now.' : 'This app offers no shortcuts. Buddha must be your home app to read them.'));
     const o = el('div', 'opts'); sh.appendChild(o);
     list.forEach(x => opt(o, x.label, opts.swipe[a.pkg] && opts.swipe[a.pkg].id === x.id ? '✓' : '', () => { opts.swipe[a.pkg] = { id: x.id, label: x.label }; saveAll(); favKey = ''; renderFavs(); closeSheet(); A.toast('Swipe left on ' + nameOf(a) + ' → ' + x.label); }));
     if (opts.swipe[a.pkg]) opt(o, 'No swipe action', null, () => { delete opts.swipe[a.pkg]; saveAll(); favKey = ''; renderFavs(); closeSheet(); }, 'warn');
@@ -1287,6 +1288,7 @@ function searchCommands(raw, row, group, box) {
   let m = lo.match(/^(wa|whatsapp)\s+(.+)$/);
   if (m) {
     group('WhatsApp');
+    if (!FEAT.contacts) { row('Open WhatsApp', 'app', () => A.openUrl('whatsapp://send?text=' + encodeURIComponent(t.slice(m[1].length).trim()))); return true; }
     if (!(A.hasContacts() && A.hasContacts() !== 'false')) { row('Allow contacts to message people on WhatsApp', 'allow', () => A.requestContacts()); return true; }
     const ps = J(A.phones(t.slice(m[1].length).trim()), []);
     if (!ps.length) row('No contact called “' + t.slice(m[1].length).trim() + '”', '', () => {});
@@ -1332,7 +1334,7 @@ function runSearch() {
   const raw = q.value, s = raw.trim().toLocaleLowerCase();
   $('bar').querySelector('.search').classList.toggle('has', !!raw);
   const box = $('resList'); box.innerHTML = ''; firstAction = null;
-  if (!s) { box.appendChild(el('div', 'rgroup', 'Apps, contacts, maths, 100 eur, 5 km, alarm 6:30, timer 10m, torch, wifi · wa / yt / maps / sp / c + words')); return; }
+  if (!s) { box.appendChild(el('div', 'rgroup', 'Apps, maths, 100 eur, 5 km, alarm 6:30, timer 10m, torch, wifi · wa / yt / maps / sp / c + words')); return; }
   const group = t => box.appendChild(el('div', 'rgroup', t));
   const row = (text, tag, fn, extra) => {
     const r = el('div', 'row' + (firstAction ? '' : ' first'));
@@ -1357,7 +1359,7 @@ function runSearch() {
     });
   }
   if (s.length >= 2 && A.hasContacts() && A.hasContacts() !== 'false') {
-    const cs = J(A.contacts(raw.trim()), []);
+    const cs = FEAT.contacts ? J(A.contacts(raw.trim()), []) : [];
     if (cs.length) { group('Contacts'); cs.forEach(c => row(c.name, '', () => { closeSearch(); A.openContact(c.uri); })); }
   }
   group('Search');
@@ -1420,7 +1422,7 @@ function appSheet(a) {
 function settingsSheet() {
   if (document.body.classList.contains('sheet-open')) return;
   openSheet(sh => {
-    sh.appendChild(el('h3', '', 'Stilla'));
+    sh.appendChild(el('h3', '', 'Buddha'));
     sh.appendChild(el('div', 'sub', 'Swipe up for all apps · right for widgets · down for notifications'));
     const o = el('div', 'opts'); sh.appendChild(o);
     const later = fn => () => { closeSheet(); setTimeout(fn, 300); };
@@ -1474,7 +1476,7 @@ function backupSheet() {
     const t = el('textarea', 'backup'); t.value = JSON.stringify({ names, favs, hidden, opts }); sh.appendChild(t);
     const b = el('div', 'btn-row'); const c = el('button', 'btn', 'Copy'); const r = el('button', 'btn pri', 'Restore');
     c.onclick = () => { A.copy(t.value); A.toast('Copied'); };
-    r.onclick = () => { const d = J(t.value, null); if (!d || !d.names) return A.toast('That is not a Stilla backup'); names = d.names; favs = d.favs || favs; hidden = d.hidden || []; opts = Object.assign(opts, d.opts || {}); closeSheet(); applyFonts(); applyTheme(); refresh(); };
+    r.onclick = () => { const d = J(t.value, null); if (!d || !d.names) return A.toast('That is not a Buddha backup'); names = d.names; favs = d.favs || favs; hidden = d.hidden || []; opts = Object.assign(opts, d.opts || {}); closeSheet(); applyFonts(); applyTheme(); refresh(); };
     b.append(c, r); sh.appendChild(b);
   });
 }

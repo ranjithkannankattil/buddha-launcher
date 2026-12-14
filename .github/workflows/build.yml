@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Buddha
 
 on:
   push:
@@ -23,8 +23,19 @@ jobs:
         with:
           gradle-version: 8.14.3
 
-      - name: Build APK and Play bundle
-        run: set -o pipefail; gradle assembleFullRelease assembleLiteRelease bundleFullRelease --no-daemon 2>&1 | tee build.log
+      # The signing key lives only in the repository's secrets, never in the code.
+      - name: Unpack the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.BUDDHA_KEYSTORE_B64 }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "Signing key secret is missing"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/buddha.jks"
+          echo "BUDDHA_KEYSTORE=$RUNNER_TEMP/buddha.jks" >> "$GITHUB_ENV"
+
+      - name: Build APK and bundle
+        env:
+          BUDDHA_KEY_PASSWORD: ${{ secrets.BUDDHA_KEY_PASSWORD }}
+        run: set -o pipefail; gradle assembleRelease bundleRelease --no-daemon 2>&1 | tee build.log
 
       - name: Save the build log on failure (branch ci-log)
         if: failure()
@@ -35,24 +46,19 @@ jobs:
 
       - name: Collect files
         run: |
-          cp app/build/outputs/apk/full/release/app-full-release.apk stilla.apk
-          cp app/build/outputs/apk/lite/release/app-lite-release.apk stilla-lite.apk
-          cp app/build/outputs/bundle/fullRelease/app-full-release.aab stilla.aab
-
-      - name: Hand the Play bundle over (branch play-upload)
-        run: |
-          mkdir /tmp/pu && cp stilla.aab /tmp/pu/ && cd /tmp/pu && git init -q -b play-upload
-          git config user.name ci && git config user.email ci@users.noreply.github.com
-          git add stilla.aab && git commit -qm "Play bundle for ${GITHUB_SHA::7} (run ${{ github.run_number }})"
-          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" play-upload
+          cp app/build/outputs/apk/release/app-release.apk buddha.apk
+          cp app/build/outputs/bundle/release/app-release.aab buddha.aab
+          rm -f "$RUNNER_TEMP/buddha.jks"
 
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Stilla 1.${{ github.run_number }}
+          name: Buddha 1.${{ github.run_number }}
+          body: |
+            Install **buddha.apk** on an Android 12 or newer phone, then choose Buddha as your home app.
+            Buddha is shared as it is: it is finished and won't get new features. See the README for details.
           files: |
-            stilla.apk
-            stilla-lite.apk
-            stilla.aab
+            buddha.apk
+            buddha.aab
           make_latest: true

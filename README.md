@@ -1,23 +1,34 @@
-# Stilla
+# Buddha
 
-A quiet, Niagara-style Android launcher.
+A calm, Malayalam-friendly home screen (launcher) for Android 12 and newer.
 
-- **Home:** clock, date, one line of weather, and a short list of favourite apps.
-- **Swipe up:** all apps A–Z, with a letter scrubber on the right edge.
-- **Swipe right:** a widgets screen for real Android widgets (Edit → smaller / larger / remove). Swipe left or press back to return.
-- **Swipe down:** notifications.
-- **Long-press an app:** rename it in any language (Malayalam shows in Manjari), add or remove it from home, move it up, hide it, or open app info.
-- **Long-press empty space:** settings (theme, icons, 24-hour clock, weather, contacts in search, hidden apps, backup).
-- **Search bar:** apps (by your name *or* the original name), contacts, a calculator, and quick actions: Ask Claude, web, Maps, YouTube, Play Store. Enter opens the top result.
+> **Finished and shared as it is.** Buddha is complete. It will not get new features, and requests for them won't be taken up. Occasional fixes may happen, but there is no promise of support. You're welcome to fork it and make it your own.
 
-## Get the APK
-Every push to `main` builds the app and publishes `stilla.apk` under **Releases**:
-`https://github.com/ranjithkannankattil/lite-launcher/releases/latest/download/stilla.apk`
+## Download
+**[buddha.apk](https://github.com/ranjithkannankattil/buddha-launcher/releases/latest/download/buddha.apk)**: open it on your phone and install. Then go to **Settings → Apps → Default apps → Home app** and choose **Buddha**.
 
-Install, then Settings → Apps → Default apps → Home app → **Stilla**.
+Android may warn that the app comes from outside the Play Store. That's expected for an app installed from a file.
 
-## Change things
-The UI lives in `app/src/main/assets/` (`index.html`, `style.css`, `app.js`). Open `index.html` in a desktop browser to preview with sample apps.
+## What it does
+- **Home:** the time, weather for your city, the date with the Malayalam calendar (month, year and നക്ഷത്രം), week and day number, world clocks, upcoming holidays (including Kerala's official list), and your favourite apps in one or two columns.
+- **Swipe up:** all apps, grouped A–Z in cards, with a letter scrubber that ticks as you move.
+- **Swipe right:** widgets: Maps search, an English dictionary, a new Google Keep note, Claude usage, and real Android widgets.
+- **Swipe left:** news from Google News for the topics, places and searches you choose, in English, Malayalam or Italian.
+- **The three screens loop:** Home → News → Widgets → Home. Every screen follows your finger.
+- **Malayalam everywhere:** rename any app in any language, or show every app name in Malayalam script automatically. Search still finds apps by their English names.
+- **Make it yours:** 18 themes (including the pure black-and-white പകൽ നിഴൽ and രാത്രി), a background photo with blur, veil and contrast, elegant English and Malayalam fonts (SMC and RIT), text size, and themed icons.
+- **Search bar:** apps with typo-tolerant matching, maths, currency and unit conversion (including acres, cents and hectares), alarms and timers, quick settings, and Google, YouTube, Maps and Spotify searches.
+- **Your setup is yours:** one tap saves everything to *Downloads/Buddha*, and you can restore it from a file. There's also a full reset.
 
-Fonts: Inter (Latin) and Manjari (Malayalam), both SIL Open Font License.
-Keep this repo private — `keystore/lite.jks` is the signing key that lets updates install over the previous build.
+## Permissions
+Buddha asks only for **internet**, which it uses for weather, holidays, news and currency rates. It doesn't read your notifications, contacts, location or app usage. See [PRIVACY.md](PRIVACY.md).
+
+## Build it yourself
+The interface is plain HTML, CSS and JavaScript in `app/src/main/assets/`. Open `index.html` in a desktop browser to try it with sample apps. The Android shell is a single Java activity.
+
+To make a signed release, store your own key as base64 in a repository secret named `BUDDHA_KEYSTORE_B64` (key alias `buddha`), with its password in `BUDDHA_KEY_PASSWORD`. Each push to `main` then publishes a release.
+
+## Licence
+The code is under the MIT licence (see [LICENSE](LICENSE)). The fonts are under the SIL Open Font License; see `app/src/main/assets/fonts/ml/licenses/`.
+
+Made by Ranjith Kannankattil.

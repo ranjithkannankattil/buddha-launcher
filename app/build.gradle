@@ -7,7 +7,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.ranjith.stilla'
+        applicationId 'com.ranjith.buddha'
         minSdk 31
         targetSdk 36
         // Each GitHub build gets a higher number, so a new APK installs over the old one.
@@ -15,28 +15,24 @@ android {
         versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
     }
 
-    // A fixed key, so updates install over the previous version without uninstalling.
+    // Release signing key is never stored in the code: the build reads it from GitHub secrets (see the workflow).
     signingConfigs {
         release {
-            storeFile rootProject.file('keystore/lite.jks')
-            storePassword 'litelauncher'
-            keyAlias 'lite'
-            keyPassword 'litelauncher'
+            def ks = System.getenv('BUDDHA_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('BUDDHA_KEY_PASSWORD')
+                keyAlias 'buddha'
+                keyPassword System.getenv('BUDDHA_KEY_PASSWORD')
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (System.getenv('BUDDHA_KEYSTORE')) signingConfig signingConfigs.release
         }
-    }
-
-    // full: everything (Play / install with Play Protect paused) · lite: no notification or usage access (installs from a file)
-    flavorDimensions 'kind'
-    productFlavors {
-        full { dimension 'kind' }
-        lite { dimension 'kind'; versionNameSuffix '-lite' }
     }
 
     compileOptions {

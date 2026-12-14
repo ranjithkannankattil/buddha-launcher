@@ -245,11 +245,11 @@ function weatherPage(body, t) {
   const card = section(body, '');
   srow(card, { icon: 'cloud', title: 'Show weather', toggle: { get: () => opts.weather, set: v => { opts.weather = v; saveAll(); weather(true); } } });
   body.appendChild(el('div', 'rgroup', 'City'));
-  const cur = el('div', 'note', opts.wxCity ? 'Weather for ' + opts.wxCity.name + (opts.wxCity.area ? ', ' + opts.wxCity.area : '') + '.' : 'No city set — using the phone’s location, or Milan if that’s off.');
+  const cur = el('div', 'note', opts.wxCity ? 'Weather for ' + opts.wxCity.name + (opts.wxCity.area ? ', ' + opts.wxCity.area : '') + '.' : 'No city set yet — search for yours below.');
   body.appendChild(cur);
   const fl = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Type a city — Swansea, Milan, Kochi…'; fl.appendChild(inp); body.appendChild(fl);
   const res = el('div', 'opts'); body.appendChild(res);
-  if (opts.wxCity) opt(res, 'Clear the city (use the phone’s location)', null, () => { opts.wxCity = null; saveAll(); store.set('wx', null); weather(true); redraw(stack[stack.length - 1]); }, 'warn');
+  if (opts.wxCity) opt(res, 'Clear the city', null, () => { opts.wxCity = null; saveAll(); store.set('wx', null); weather(true); redraw(stack[stack.length - 1]); }, 'warn');
   let tm = null;
   inp.oninput = () => {
     clearTimeout(tm); const q = inp.value.trim(); if (q.length < 2) return;
@@ -1019,3 +1019,6 @@ function mlNamesPage(body, t) {
 $('upHint').onclick = () => openDrawer();
 { const fs = () => { const f = $('favs'); f.classList.toggle('scrolls', f.scrollHeight > f.clientHeight + 2); };
   const _rf2 = renderFavs; renderFavs = function () { const o = _rf2.apply(this, arguments); fs(); return o; }; addEventListener('resize', fs); fs(); }
+
+/* weather with no city: tapping the prompt opens the city search */
+$('wx').addEventListener('click', e => { if (!opts.wxCity) { e.stopPropagation(); e.preventDefault(); settingsSheet(); pushPage(weatherPage); } }, true);

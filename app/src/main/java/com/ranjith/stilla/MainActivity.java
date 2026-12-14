@@ -143,10 +143,6 @@ public class MainActivity extends Activity {
             web.postDelayed(notifPing, 250);
         };
 
-        if (!prefs.getBoolean("askedLocation", false) && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            prefs.edit().putBoolean("askedLocation", true).apply();
-            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
-        }
     }
 
     @Override
@@ -907,8 +903,12 @@ public class MainActivity extends Activity {
                 boolean usage = false;
                 String[] req = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
                 if (req != null) for (String r : req) if ("android.permission.PACKAGE_USAGE_STATS".equals(r)) usage = true;
+                boolean contacts = false, location = false;
+                if (req != null) for (String r : req) { if ("android.permission.READ_CONTACTS".equals(r)) contacts = true; if ("android.permission.ACCESS_COARSE_LOCATION".equals(r)) location = true; }
                 o.put("notif", notif);
                 o.put("usage", usage);
+                o.put("contacts", contacts);
+                o.put("location", location);
             } catch (Exception ignored) { }
             return o.toString();
         }
