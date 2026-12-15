@@ -24,17 +24,26 @@ jobs:
           gradle-version: 8.14.3
 
       # The signing key lives only in the repository's secrets, never in the code.
-      - name: Unpack the signing key
+      # Until those secrets are added, each build signs with a one-off key made here and thrown away.
+      - name: Prepare the signing key
         env:
           KEYSTORE_B64: ${{ secrets.BUDDHA_KEYSTORE_B64 }}
+          KEY_PASSWORD: ${{ secrets.BUDDHA_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE_B64" || { echo "Signing key secret is missing"; exit 1; }
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/buddha.jks"
-          echo "BUDDHA_KEYSTORE=$RUNNER_TEMP/buddha.jks" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/buddha.p12"
+            PW="$KEY_PASSWORD"
+          else
+            echo "No signing secrets yet: using a one-off key for this build."
+            PW=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/buddha.p12" -storetype PKCS12 -alias buddha -keyalg EC -groupname secp256r1 \
+              -validity 36500 -storepass "$PW" -keypass "$PW" -dname "CN=Buddha Malayalam Launcher" >/dev/null 2>&1
+          fi
+          echo "::add-mask::$PW"
+          echo "BUDDHA_KEYSTORE=$RUNNER_TEMP/buddha.p12" >> "$GITHUB_ENV"
+          echo "BUDDHA_KEY_PASSWORD=$PW" >> "$GITHUB_ENV"
 
       - name: Build APK and bundle
-        env:
-          BUDDHA_KEY_PASSWORD: ${{ secrets.BUDDHA_KEY_PASSWORD }}
         run: set -o pipefail; gradle assembleRelease bundleRelease --no-daemon 2>&1 | tee build.log
 
       - name: Save the build log on failure (branch ci-log)
@@ -48,13 +57,14 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk buddha.apk
           cp app/build/outputs/bundle/release/app-release.aab buddha.aab
+          rm -f "$RUNNER_TEMP/buddha.p12"
           rm -f "$RUNNER_TEMP/buddha.jks"
 
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Buddha 1.${{ github.run_number }}
+          name: Buddha Malayalam Launcher 1.${{ github.run_number }}
           body: |
             Install **buddha.apk** on an Android 12 or newer phone, then choose Buddha as your home app.
             Buddha is shared as it is: it is finished and won't get new features. See the README for details.
