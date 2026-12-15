@@ -1,0 +1,28 @@
+name: One-time clean-up of old releases
+
+# Runs once when this file is added; it is removed again right after.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cleanup.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete releases and tags v1.1 to v1.21, and the old helper branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          old() { [[ "$1" =~ ^v1\.([0-9]+)$ ]] && [ "${BASH_REMATCH[1]}" -le 21 ]; }
+          gh api "repos/$R/releases?per_page=100" --paginate --jq '.[] | "\(.id) \(.tag_name)"' | while read id tag; do
+            if old "$tag"; then gh api -X DELETE "repos/$R/releases/$id" && echo "release $tag deleted"; fi
+          done
+          gh api "repos/$R/tags?per_page=100" --paginate --jq '.[].name' | while read tag; do
+            if old "$tag"; then gh api -X DELETE "repos/$R/git/refs/tags/$tag" && echo "tag $tag deleted"; fi
+          done
+          for b in play-upload ci-log; do gh api -X DELETE "repos/$R/git/refs/heads/$b" 2>/dev/null && echo "branch $b deleted" || true; done
