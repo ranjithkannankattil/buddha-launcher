@@ -2,7 +2,7 @@
 
 A calm, Malayalam-friendly home screen (launcher) for Android 12 and newer.
 
-> **Finished and shared as it is.** Buddha is complete. It will not get new features, and requests for them won't be taken up. Occasional fixes may happen, but there is no promise of support. You're welcome to fork it and make it your own.
+> **Support has ended.** The author made Buddha for personal use and shares it as it is. There will be no new features, fixes or help, and you use it at your own risk (see the [licence](LICENSE)). You're welcome to fork it and make it your own.
 
 ## Download
 **[buddha.apk](https://github.com/ranjithkannankattil/buddha-malayalam-launcher/releases/latest/download/buddha.apk)**: open it on your phone and install. Then go to **Settings → Apps → Default apps → Home app** and choose **Buddha**.

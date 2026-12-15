@@ -199,7 +199,8 @@ function buildSettings(body, titleEl) {
   c = section(body, 'Your data');
   srow(c, { icon: 'save', title: 'Back up & restore', value: 'Names, home, folders and every setting' + (store.get('lastAuto', 0) ? ' · auto copy ' + new Date(store.get('lastAuto', 0)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''), onClick: () => pushPage(backupPage), keys: 'backup restore export import' });
 
-  body.appendChild(el('div', 'sp-foot', 'Buddha · fonts: Inter, Manjari and the SMC and RIT Malayalam fonts (SIL Open Font Licence)'));
+  body.appendChild(el('div', 'sp-foot', NOTICE));
+  body.appendChild(el('div', 'sp-foot', 'Buddha Malayalam Launcher · fonts: Inter, Manjari and the SMC and RIT Malayalam fonts (SIL Open Font Licence)'));
 
   si.oninput = () => {
     const q = si.value.trim().toLowerCase();
@@ -580,7 +581,22 @@ convert = function (raw) {
 };
 
 /* ---------- first launch: offer to restore ---------- */
+const NOTICE = 'Buddha was made by its author for personal use and is shared as it is. Support has ended: there will be no new features, fixes or help. You use it at your own risk.';
 function firstRunOffer() {
+  // shown when Buddha opens, until the person acknowledges it; then the welcome (restore) offer on a fresh install
+  if (!store.get('noticeOk', false)) {
+    setTimeout(() => openSheet(sh => {
+      sh.appendChild(el('h3', '', 'Before you start'));
+      sh.appendChild(el('div', 'sub', NOTICE));
+      const b = el('div', 'btn-row'); const ok = el('button', 'btn pri', 'I understand');
+      ok.onclick = () => { store.set('noticeOk', true); closeSheet(); setTimeout(welcomeOffer, 450); };
+      b.append(ok); sh.appendChild(b);
+    }), 700);
+    return;
+  }
+  welcomeOffer();
+}
+function welcomeOffer() {
   if (!window.__freshInstall) return;
   setTimeout(() => openSheet(sh => {
     sh.appendChild(el('h3', '', 'Welcome to Buddha'));
