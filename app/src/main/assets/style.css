@@ -833,3 +833,6 @@ body.has-wall .page-head{color:var(--wink)}
 #pager .uphint{z-index:2}
 #favs{zoom:var(--fk,1)}
 .newsblk.solo .nb-head span{visibility:hidden}.newsblk.solo .nb-head{margin-top:-52px;margin-bottom:8px;pointer-events:none}.newsblk.solo .nb-head button{pointer-events:auto}
+/* a block in the hand */
+.blk.lifted{transform:scale(1.03) rotate(-.6deg);box-shadow:0 18px 40px -12px color-mix(in srgb,var(--ink) 40%,transparent);transition:transform .25s var(--spring),box-shadow .25s;opacity:.96;pointer-events:none}
+.drop-ph{flex-shrink:0;border-radius:24px;border:1.5px dashed color-mix(in srgb,var(--ink) 25%,transparent);background:color-mix(in srgb,var(--tone) 60%,transparent);transition:height .2s}

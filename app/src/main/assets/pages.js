@@ -2,6 +2,7 @@
    The screens are a loop of pages. Each page holds blocks in an order you choose; any block can live on any page.
    Long-press a block to move it, or open Settings → Pages to see and change the whole layout. */
 
+let blockDrag = null;   // the block being moved by long-press and drag
 const BLOCKS = {
   hero:    { name: 'Time, weather & date', icon: 'clock' },
   clocks:  { name: 'World clocks', icon: 'globe' },
@@ -134,6 +135,7 @@ closeLeft = () => goHome(); closeRight = () => goHome();
     if (document.body.classList.contains('away') || document.body.classList.contains('sheet-open')) on = false;
   }, { passive: true });
   P.addEventListener('touchmove', e => {
+    if (blockDrag) { on = false; return; }
     if (!on || lock === 'x' || rowSwiped) return;
     const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0, now = Date.now();
     if (now > lt) { vx = 0.6 * vx + 0.4 * (t.clientX - lx) / (now - lt); vy = 0.6 * vy + 0.4 * (t.clientY - ly) / (now - lt); }
@@ -167,6 +169,7 @@ closeLeft = () => goHome(); closeRight = () => goHome();
     }
   }, { passive: true });
   const finish = e => {
+    if (blockDrag) { on = false; }
     if (!on) return; on = false;
     const t = (e.changedTouches && e.changedTouches[0]) || { clientX: lx, clientY: ly }, dx = t.clientX - x0, dy = t.clientY - y0, ms = Math.max(1, Date.now() - t0);
     setTimeout(() => { pageSwipe = false; }, 0);
@@ -199,18 +202,6 @@ closeLeft = () => goHome(); closeRight = () => goHome();
   P.addEventListener('touchend', finish, { passive: true });
   P.addEventListener('touchcancel', finish, { passive: true });
 
-  // long-press: on a block → move it; on empty space → settings
-  let lpt = null, px = 0, py = 0;
-  P.addEventListener('pointerdown', e => {
-    const t = e.target; if (!t.closest) return;
-    if (t.closest('.fav, .fav-wrap, .preview, button, input, textarea, a, .nchip, .wchips, .wres, #clocks .ck, #mlDate')) return;
-    px = e.clientX; py = e.clientY;
-    const b = t.closest('[data-block]');
-    lpt = setTimeout(() => { A.tick && A.tick(); b ? blockMenu(b.dataset.block) : settingsSheet(); }, 520);
-  });
-  P.addEventListener('pointermove', e => { if (Math.abs(e.clientX - px) > 8 || Math.abs(e.clientY - py) > 8) clearTimeout(lpt); });
-  ['pointerup', 'pointercancel'].forEach(ev => P.addEventListener(ev, () => clearTimeout(lpt)));
-  P.addEventListener('contextmenu', e => e.preventDefault());
 })();
 
 /* ---------- moving blocks and pages ---------- */
@@ -306,3 +297,73 @@ function favSizePage(body, t) {
   FAV_SIZES.forEach(([k, n]) => srow(c, { icon: 'size', title: n, value: (opts.favSize || 1) === k ? 'In use' : '', onClick: () => { opts.favSize = k; saveAll(); applyFavSize(); redraw(stack[stack.length - 1]); } }));
 }
 applyFavSize();
+
+/* ---------- long-press: lift a block and drag it (same page, or hold at an edge to carry it to the next page) ---------- */
+(() => {
+  const P = $('pager');
+  let timer = null, sx = 0, sy = 0, target = null, swallowClick = false, edgeT = null, edgeDir = 0;
+  const lists = () => pageEls[cur].querySelector('.page-list');
+  P.addEventListener('touchstart', e => {
+    clearTimeout(timer); target = null; swallowClick = false;
+    const t = e.target; if (!t.closest || e.touches.length > 1) return;
+    if (t.closest('input, textarea, .fav, .fav-wrap, .preview, .nchips, .wchips, .wres, #clocks .ck, #mlDate')) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    const b = t.closest('[data-block]');
+    timer = setTimeout(() => { if (b) lift(b, sx, sy); else { A.tick && A.tick(); swallowClick = true; settingsSheet(); } }, 480);
+  }, { passive: true });
+  // listen on the whole document: once lifted, the block (the touch's target) is no longer inside the pager
+  document.addEventListener('touchmove', e => {
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (!blockDrag) { if (Math.abs(x - sx) > 8 || Math.abs(y - sy) > 8) clearTimeout(timer); return; }
+    e.preventDefault();   // the page must not scroll or swipe while a block is in the hand
+    drag(x, y);
+  }, { passive: false });
+  const end = () => { clearTimeout(timer); clearTimeout(edgeT); edgeT = null; if (blockDrag) drop(); };
+  document.addEventListener('touchend', end); document.addEventListener('touchcancel', end);
+  document.addEventListener('click', e => { if (swallowClick && e.target.closest && e.target.closest('[data-block]')) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+  P.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+  P.addEventListener('contextmenu', e => e.preventDefault());
+
+  function lift(b, x, y) {
+    A.haptic ? A.haptic() : (A.tick && A.tick());
+    swallowClick = true;
+    const r = b.getBoundingClientRect();
+    const ph = el('div', 'drop-ph'); ph.style.height = r.height + 'px';
+    b.parentNode.insertBefore(ph, b);
+    document.body.appendChild(b);
+    b.classList.add('lifted');
+    Object.assign(b.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', zIndex: 60, margin: 0 });
+    blockDrag = { id: b.dataset.block, el: b, ph, ox: x - r.left, oy: y - r.top, moved: false, x0: x, y0: y };
+  }
+  function drag(x, y) {
+    const d = blockDrag;
+    if (Math.abs(x - d.x0) > 10 || Math.abs(y - d.y0) > 10) d.moved = true;
+    d.el.style.left = (x - d.ox) + 'px'; d.el.style.top = (y - d.oy) + 'px';
+    // where would it land on this page?
+    const list = lists(); if (!list) return;
+    const kids = [...list.children].filter(c => c !== d.ph);
+    let before = null;
+    for (const c of kids) { const r = c.getBoundingClientRect(); if (y < r.top + r.height / 2) { before = c; break; } }
+    if (d.ph.parentNode !== list || d.ph.nextSibling !== before) list.insertBefore(d.ph, before);
+    // near an edge: wait a moment, then carry it to the next page
+    const W = innerWidth, dir = x < 28 ? -1 : x > W - 28 ? 1 : 0;
+    if (dir !== edgeDir) { clearTimeout(edgeT); edgeT = null; edgeDir = dir; }
+    if (dir && !edgeT && pageEls.length > 1) edgeT = setTimeout(() => {
+      edgeT = null; goPage(cur + dir, dir); A.tick && A.tick();
+      setTimeout(() => { const l = lists(); if (l && blockDrag) l.appendChild(blockDrag.ph); }, 60);
+    }, 520);
+  }
+  function drop() {
+    const d = blockDrag; blockDrag = null;
+    const list = d.ph.parentNode, sec = list && list.closest('.page');
+    d.el.classList.remove('lifted'); ['position', 'left', 'top', 'width', 'zIndex', 'margin'].forEach(k => d.el.style[k] = '');
+    if (!d.moved || !sec) { d.ph.replaceWith(d.el); setTimeout(() => blockMenu(d.id), 30); return; }
+    const pageId = sec.dataset.page;
+    const order = [...list.querySelectorAll('[data-block], .drop-ph')].filter(n => n !== d.el);
+    const pos = order.indexOf(d.ph);
+    d.ph.replaceWith(d.el);
+    moveBlock(d.id, pageId, pos);
+    savePages(pageId);
+    A.tick && A.tick();
+  }
+})();
