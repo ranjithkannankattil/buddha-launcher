@@ -104,9 +104,6 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); appsCache = null; }
-
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         watchApps();
@@ -209,6 +206,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onConfigurationChanged(Configuration c) {
+        appsCache = null;   // app names can change with the language
         super.onConfigurationChanged(c);
         js("window.onThemeChanged && window.onThemeChanged()");
     }
