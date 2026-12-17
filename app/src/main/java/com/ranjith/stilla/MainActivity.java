@@ -86,9 +86,30 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ setup
 
+    /** Cached list of launchable apps; cleared whenever an app is installed, removed, updated or the language changes. */
+    private static volatile String appsCache = null;
+
+    private void watchApps() {
+        try {
+            android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) getSystemService(LAUNCHER_APPS_SERVICE);
+            la.registerCallback(new android.content.pm.LauncherApps.Callback() {
+                private void changed(String pkg) { appsCache = null; js("window.onAppsChanged && window.onAppsChanged(" + JSONObject.quote(pkg == null ? "" : pkg) + ")"); }
+                @Override public void onPackageRemoved(String pkg, android.os.UserHandle u) { changed(pkg); }
+                @Override public void onPackageAdded(String pkg, android.os.UserHandle u) { changed(pkg); }
+                @Override public void onPackageChanged(String pkg, android.os.UserHandle u) { changed(pkg); }
+                @Override public void onPackagesAvailable(String[] p, android.os.UserHandle u, boolean r) { changed(null); }
+                @Override public void onPackagesUnavailable(String[] p, android.os.UserHandle u, boolean r) { changed(null); }
+            });
+        } catch (Exception ignored) { }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); appsCache = null; }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        watchApps();
         prefs = getSharedPreferences("stilla", MODE_PRIVATE);
         dark = "dark".equals(prefs.getString("theme", isSystemDark() ? "dark" : "light"));
         loadColors(prefs.getString("colors", ""));
@@ -720,6 +741,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String apps() {
+            String c = appsCache; if (c != null) return c;   // names only change when apps are installed, removed or updated
             JSONArray out = new JSONArray();
             try {
                 PackageManager pm = getPackageManager();
@@ -734,7 +756,8 @@ public class MainActivity extends Activity {
                     out.put(o);
                 }
             } catch (Exception ignored) { }
-            return out.toString();
+            appsCache = out.toString();
+            return appsCache;
         }
 
         @JavascriptInterface

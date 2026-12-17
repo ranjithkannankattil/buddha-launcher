@@ -9,7 +9,8 @@
 <body>
 <div id="wall"></div>
 
-<main id="home">
+<div id="pager">
+<main id="home" class="page">
   <header class="clock" id="clock">
     <div class="toprow">
       <div class="time" id="time">--:--</div>
@@ -27,6 +28,11 @@
   <nav id="favs" class="favs"></nav>
 <button id="upHint" class="uphint" aria-label="All apps"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg></button></main>
 
+
+<section id="right" class="right page"><div class="left-head news-head"><span>News</span><button id="newsTune" class="nbtn" aria-label="Choose news"></button><button id="newsRef" class="nbtn" aria-label="Refresh"></button></div><div id="newsChips" class="nchips"></div><div id="newsList" class="left-list news-list"></div></section>
+<section id="left" class="left page"><div class="left-head"><span>Widgets</span></div><div id="leftList" class="left-list"></div></section>
+</div>
+
 <!-- all apps -->
 <section id="drawer" class="sheet-full">
   <div class="drawer-head"><span>All apps</span><span class="muted" id="appCount"></span></div>
@@ -34,10 +40,6 @@
   <div id="scrub" class="scrub"></div>
   <div id="bubble" class="bubble"></div>
 </section>
-
-<!-- left screen: Buddha widgets -->
-<section id="right" class="right"><div class="left-head news-head"><span>News</span><button id="newsTune" class="nbtn" aria-label="Choose news"></button><button id="newsRef" class="nbtn" aria-label="Refresh"></button></div><div id="newsChips" class="nchips"></div><div id="newsList" class="left-list news-list"></div></section>
-<section id="left" class="left"><div class="left-head"><span>Widgets</span></div><div id="leftList" class="left-list"></div></section>
 
 <!-- settings pages -->
 <section id="settings" class="settings"></section>
@@ -62,5 +64,6 @@
 <script src="ml-translit.js"></script>
 <script src="app.js"></script>
 <script src="v2.js"></script>
+<script src="pages.js"></script>
 </body>
 </html>

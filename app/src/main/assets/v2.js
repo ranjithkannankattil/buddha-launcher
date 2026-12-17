@@ -163,6 +163,8 @@ function buildSettings(body, titleEl) {
   c = section(body, 'Home');
   srow(c, { icon: 'ml', title: 'All app names in Malayalam', value: 'ഫോൺ, ക്യാമറ, വാട്സ്ആപ്പ്… your own names stay', keys: 'malayalam transliterate names script', toggle: toggle(() => !!opts.mlAll, v => { opts.mlAll = v; favKey = ''; favBase = ''; drawerKey = ''; refresh(); }) });
   srow(c, { icon: 'type', title: 'Review Malayalam names', value: 'See every app and correct any name', keys: 'malayalam names review rename', onClick: () => pushPage(mlNamesPage) });
+  srow(c, { icon: 'layers', title: 'Pages', value: (opts.pages || []).length ? opts.pages.map(p => p.name).join(' · ') : 'Widgets · Home · News', keys: 'pages blocks move layout screens', onClick: () => pushPage(pagesPage) });
+  srow(c, { icon: 'size', title: 'Size of home apps', value: ((FAV_SIZES.find(x => x[0] === (opts.favSize || 1)) || [0, 'Standard'])[1]), keys: 'small compact size apps home more', onClick: () => pushPage(favSizePage) });
   srow(c, { icon: 'layers', title: 'Home apps in two columns', keys: 'columns grid home apps', toggle: toggle(() => opts.favCols !== 1, v => { opts.favCols = v ? 2 : 1; applyFavCols(); }) });
   srow(c, { icon: 'grid', title: 'All apps in two columns', keys: 'columns grid app list drawer', toggle: toggle(() => opts.drawerCols !== 1, v => { opts.drawerCols = v ? 2 : 1; drawerKey = ''; }) });
   srow(c, { icon: 'grid', title: 'Card layout', keys: 'cards modular minimal', toggle: toggle(() => opts.homeCards !== false, v => { opts.homeCards = v; applyCards(); }) });
@@ -661,7 +663,7 @@ function sideDrag(S, sign, close, O, openO, oSide) {
 }
 /* All apps: swipe left-to-right to slide back to home (home comes in from the left) */
 (() => {
-  const D = $('drawer'), h = $('home'); let x0 = 0, y0 = 0, lock = null, lx = 0, lt = 0, v = 0;
+  const D = $('drawer'), h = $('pager'); let x0 = 0, y0 = 0, lock = null, lx = 0, lt = 0, v = 0;
   D.addEventListener('touchstart', e => { x0 = lx = e.touches[0].clientX; y0 = e.touches[0].clientY; lt = Date.now(); lock = null; v = 0; drawerSideways = false;
     if (e.target.closest && e.target.closest('#scrub')) lock = 'x'; }, { passive: true });
   D.addEventListener('touchmove', e => {
@@ -694,8 +696,7 @@ function sideDrag(S, sign, close, O, openO, oSide) {
   // left screen: swipe left (or back) closes it
   let x0 = 0, y0 = 0;
   const L = $('left');
-  sideDrag(L, -1, closeLeft, $('right'), () => { document.body.classList.remove('left-open', 'away-r'); document.body.classList.add('right-open', 'away-l'); loadNews(false); },
-    () => { $('right').style.transform = 'translateX(' + (-innerWidth) + 'px)'; loadNews(false); });
+
   // settings pages: swipe right goes back
   const S = $('settings');
   S.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -1009,8 +1010,7 @@ function newsPage(body, t) {
   }, { passive: true });
   $('newsTune').onclick = () => { newsReturn = true; pushPage(newsPage); };
   $('newsRef').onclick = () => { loadNews(true); A.tick && A.tick(); };
-  sideDrag($('right'), 1, closeRight, $('left'), () => { document.body.classList.remove('right-open', 'away-l'); document.body.classList.add('left-open', 'away-r'); renderLeft(); },
-    () => { $('left').style.transform = 'translateX(' + innerWidth + 'px)'; renderLeft(); });
+
 })();
 
 /* All apps: if the list ever comes to rest a few pixels short of the top, settle it at the top */

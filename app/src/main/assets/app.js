@@ -45,15 +45,27 @@ const saveAll = () => { store.set('names', names); store.set('favs', favs); stor
 const nameOf = a => names[a.pkg] || (opts.mlAll && a.pkg !== 'stilla:settings' && typeof autoML === 'function' ? autoML(a.label) : a.label);   // own name first, then Malayalam script if switched on
 const iconCache = {};
 const monoCache = {};
+// icons are kept on the phone between restarts, so home never waits to fetch them again
+const iconStore = {
+  get(kind, pkg) { try { return localStorage.getItem('bic.' + kind + '.' + pkg); } catch (e) { return null; } },
+  put(kind, pkg, v) { try { localStorage.setItem('bic.' + kind + '.' + pkg, v); } catch (e) {} },
+  drop(pkg) { ['c', 'm'].forEach(k => { try { localStorage.removeItem('bic.' + k + '.' + pkg); } catch (e) {} }); },
+  clear() { try { Object.keys(localStorage).filter(k => k.startsWith('bic.')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+};
+function iconOf(kind, cache, pkg, fetch) {
+  if (pkg in cache) return cache[pkg];
+  let v = iconStore.get(kind, pkg);
+  if (v == null) { v = fetch() || ''; iconStore.put(kind, pkg, v); }
+  return (cache[pkg] = v);
+}
 function icon(a, size) {
   if (opts.icons === 'themed') {
-    if (!(a.pkg in monoCache)) monoCache[a.pkg] = (A.themedIcon && A.themedIcon(a.pkg)) || '';
+    iconOf('m', monoCache, a.pkg, () => A.themedIcon && A.themedIcon(a.pkg));
     const m = monoCache[a.pkg];
     if (m) { const i = el('span', 'mi'); i.style.webkitMaskImage = i.style.maskImage = 'url(data:image/png;base64,' + m + ')'; return i; }
     return el('span', 'ph mono', a.label.charAt(0));
   }
-  if (!(a.pkg in iconCache)) iconCache[a.pkg] = A.icon(a.pkg) || '';
-  const src = iconCache[a.pkg];
+  const src = iconOf('c', iconCache, a.pkg, () => A.icon(a.pkg));
   if (src) { const i = el('img'); i.src = 'data:image/png;base64,' + src; i.alt = ''; return i; }
   return el('span', 'ph', a.label.charAt(0));
 }
@@ -1058,7 +1070,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     const dy = e.touches[0].clientY - y0;
     if (edge === 1 && dy > 0) {          // at the top, pulling down: the sheet follows the finger
       pull = dy; t1 = Date.now();
-      const d = $('drawer'), hm = $('home');
+      const d = $('drawer'), hm = $('pager');
       d.style.transition = 'none'; d.style.transform = 'translateY(' + (dy * (hm.offsetHeight + 84) / hm.offsetHeight).toFixed(1) + 'px)';
       hm.style.transition = 'none'; hm.style.transform = 'translateY(' + (dy - hm.offsetHeight).toFixed(1) + 'px)';
       return;
@@ -1076,7 +1088,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
     const d = $('drawer');
     if (edge === 1 && d.style.transform) {
       const v = pull / Math.max(1, Date.now() - t0);         // px per ms
-      const hm = $('home'); d.style.transition = ''; d.style.transform = ''; hm.style.transition = ''; hm.style.transform = '';
+      const hm = $('pager'); d.style.transition = ''; d.style.transform = ''; hm.style.transition = ''; hm.style.transform = '';
       if (pull > 110 || (pull > 30 && v > 0.45)) closeDrawer();
     }
     y0 = null; edge = 0; pull = 0;
@@ -1085,77 +1097,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); if (!document
   L.addEventListener('touchcancel', release, { passive: true });
 })();
 
-/* ---------- home gestures: home and the screen coming in move together under the finger ---------- */
-(() => {
-  let x0 = 0, y0 = 0, t0 = 0, on = false, lock = null, dir = '', allowH = true;
-  const h = $('home');
-  const favsScrolls = e => { const f = e.target.closest && e.target.closest('.favs'); return f && f.scrollHeight > f.clientHeight + 2 && f.scrollTop + f.clientHeight < f.scrollHeight - 2; };
-  const still = (...els) => els.forEach(x => { x.style.transition = 'none'; });
-  const loose = (...els) => els.forEach(x => { x.style.transition = ''; x.style.transform = ''; });
-  let rowPkg = null, lastX = 0, lastY = 0, lastT = 0, vx = 0, vy = 0;
-  h.addEventListener('touchstart', e => {
-    on = true; lock = null; dir = ''; pageSwipe = false; x0 = lastX = e.touches[0].clientX; y0 = lastY = e.touches[0].clientY; t0 = lastT = Date.now(); vx = vy = 0;
-    const row = e.target.closest && e.target.closest('.fav[data-pkg]'); rowPkg = row ? row.dataset.pkg : null;
-    allowH = !(e.target.closest && e.target.closest('#media, .preview'));
-    if (favsScrolls(e)) lock = 'x';
-  }, { passive: true });
-  h.addEventListener('touchmove', e => {
-    if (!on || lock === 'x' || rowSwiped || document.body.classList.contains('away')) return;
-    const t = e.touches[0], dx = t.clientX - x0, dy = t.clientY - y0, now = Date.now();
-    if (now > lastT) { vx = 0.6 * vx + 0.4 * (t.clientX - lastX) / (now - lastT); vy = 0.6 * vy + 0.4 * (t.clientY - lastY) / (now - lastT); }   // finger speed near the end, px/ms
-    lastX = t.clientX; lastY = t.clientY; lastT = now;
-    if (!lock) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      if (Math.abs(dy) > Math.abs(dx) * 1.2) { lock = dy < 0 ? 'v' : 'x'; if (lock === 'v') { renderDrawer(); still($('drawer'), h); } }
-      else if (allowH) {
-        dir = dx > 0 ? 'L' : 'R';
-        if (dir === 'R' && opts.newsOn === false) { lock = 'x'; return; }
-        // on an app row: its own swipe wins only if it has something to do (a chosen action, or notifications to preview)
-        if (rowPkg && ((dir === 'R' && opts.swipe[rowPkg]) || (dir === 'L' && opts.notifDots && notifs[rowPkg]))) { lock = 'x'; return; }
-        pageSwipe = true; lock = 'h'; if (dir === 'L') renderLeft(); else loadNews(false);
-        still($(dir === 'L' ? 'left' : 'right'), h);
-      } else lock = 'x';
-      if (lock === 'x') return;
-    }
-    if (lock === 'v') {
-      const Hh = h.offsetHeight, y = Math.min(0, dy);
-      $('drawer').style.transform = 'translateY(' + Math.max(0, (Hh + 84) * (1 + y / Hh)).toFixed(1) + 'px)';   // starts hidden below the search bar, meets home's edge
-      h.style.transform = 'translateY(' + y.toFixed(1) + 'px)';
-    } else {
-      const W = innerWidth;
-      if (dir === 'L') { const x = Math.max(0, dx); $('left').style.transform = 'translateX(' + (x - W).toFixed(1) + 'px)'; h.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; }
-      else { const x = Math.min(0, dx); $('right').style.transform = 'translateX(' + (W + x).toFixed(1) + 'px)'; h.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; }
-    }
-  }, { passive: true });
-  const finish = e => {
-    if (!on) return; on = false;
-    const t = (e.changedTouches && e.changedTouches[0]) || { clientX: lastX, clientY: lastY }, dx = t.clientX - x0, dy = t.clientY - y0, ms = Math.max(1, Date.now() - t0);
-    setTimeout(() => { pageSwipe = false; }, 0);
-    if (lock === 'v') {
-      const go = -dy > innerHeight * 0.16 || (-dy > 24 && -vy > 0.3);
-      loose($('drawer'), h); lock = null;
-      if (go) openDrawer();
-      return;
-    }
-    if (lock === 'h') {
-      const go = Math.abs(dx) > innerWidth * 0.25 || (Math.abs(dx) > 24 && Math.abs(vx) > 0.3 && Math.sign(vx) === Math.sign(dx));
-      loose($(dir === 'L' ? 'left' : 'right'), h); lock = null;
-      if (go) dir === 'L' ? openLeft() : openRight();
-      return;
-    }
-    if (rowSwiped) { rowSwiped = false; return; }
-    if (ms > 600 || e.type === 'touchcancel') return;
-    if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.4) A.expandNotifications();
-  };
-  h.addEventListener('touchend', finish, { passive: true });
-  h.addEventListener('touchcancel', finish, { passive: true });   // never leave a screen half-way
-  // long-press on empty space opens settings
-  let lt = null, lx = 0, ly = 0;
-  h.addEventListener('pointerdown', e => { if (e.target.closest('.fav, .preview, #media, #clocks, #st, #mlDate')) return; lx = e.clientX; ly = e.clientY; lt = setTimeout(settingsSheet, 520); });
-  h.addEventListener('pointermove', e => { if (Math.abs(e.clientX - lx) > 8 || Math.abs(e.clientY - ly) > 8) clearTimeout(lt); });
-  ['pointerup', 'pointercancel'].forEach(ev => h.addEventListener(ev, () => clearTimeout(lt)));
-  h.addEventListener('contextmenu', e => e.preventDefault());
-})();
+/* home gestures and long-press now live in pages.js (the page system) */
 
 /* ---------- global search ---------- */
 const q = $('q');
@@ -1488,7 +1430,12 @@ window.onBack = () => {
   if (document.body.classList.contains('drawer')) return closeDrawer();
 };
 window.onHome = () => { if (resetOnReturn) return settleHome(); closeSheet(); closeSearch(); closeDrawer(); };
-window.onResume = () => { if (resetOnReturn) settleHome(); loadApps(); loadNotifs(); applyDaily(); renderMedia(); renderScreenTime(); renderClocks(); applyFonts(); applyTheme(); tick(); renderFavs(); weather(false); fetchHolidays(false); };
+// coming back: show the time and the home apps straight away, then catch up on everything else a moment later
+window.onResume = () => {
+  if (resetOnReturn) settleHome(); tick(); renderFavs();
+  setTimeout(() => { loadApps(); loadNotifs(); renderFavs(); applyDaily(); renderMedia(); renderScreenTime(); renderClocks(); applyFonts(); applyTheme(); weather(false); fetchHolidays(false); }, 60);
+};
+window.onAppsChanged = pkg => { if (pkg) { delete iconCache[pkg]; delete monoCache[pkg]; iconStore.drop(pkg); } else iconStore.clear(); loadApps(); refresh(); };
 window.onContactsGranted = () => { if (document.body.classList.contains('searching')) runSearch(); A.toast('Contacts now appear in search'); };
 window.onThemeChanged = () => applyTheme();
 
