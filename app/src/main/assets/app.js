@@ -1278,12 +1278,12 @@ function runSearch() {
   const box = $('resList'); box.innerHTML = ''; firstAction = null;
   if (!s) { box.appendChild(el('div', 'rgroup', 'Apps, maths, 100 eur, 5 km, alarm 6:30, timer 10m, torch, wifi · wa / yt / maps / sp / c + words')); return; }
   const group = t => box.appendChild(el('div', 'rgroup', t));
-  const row = (text, tag, fn, extra) => {
+  const row = (text, tag, fn, extra, hold) => {
     const r = el('div', 'row' + (firstAction ? '' : ' first'));
     if (extra) r.appendChild(extra);
     const t = el('span', isML(text) ? 'ml' : '', text); r.appendChild(t);
     if (tag) r.appendChild(el('span', 'tag', tag));
-    press(r, fn); box.appendChild(r);
+    press(r, fn, hold); box.appendChild(r);
     if (!firstAction) firstAction = fn;
     return t;
   };
@@ -1295,7 +1295,7 @@ function runSearch() {
     group('Apps');
     hits.forEach(({ a }) => {
       const resting = isResting(a.pkg);
-      const t = row(nameOf(a), resting ? 'resting till ' + focusUntil() : hidden.includes(a.pkg) ? 'hidden' : '', () => resting ? focusOpenSheet(a) : open(a), opts.icons !== 'off' && opts.iconsIn === 'everywhere' ? icon(a) : null);
+      const t = row(nameOf(a), resting ? 'resting till ' + focusUntil() : hidden.includes(a.pkg) ? 'hidden' : '', () => resting ? focusOpenSheet(a) : open(a), opts.icons !== 'off' && opts.iconsIn === 'everywhere' ? icon(a) : null, () => { closeSearch(); setTimeout(() => appSheet(a), 250); });   // long-press: the same menu as on home
       if (names[a.pkg]) t.appendChild(el('span', 'orig', a.label));
       t.parentNode.addEventListener('contextmenu', e => e.preventDefault());
     });
