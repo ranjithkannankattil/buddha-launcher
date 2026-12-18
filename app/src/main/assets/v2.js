@@ -952,6 +952,7 @@ function drawNews(items, failed) {
     c.onclick = () => A.openUrl(x.link);
     box.appendChild(c);
   });
+  if (typeof scrollFlags === 'function') setTimeout(scrollFlags, 0);
   const more = el('button', 'wmore'); more.append(ico('news'), el('span', '', 'Open Google News'), ico('chev', 'chev'));
   more.onclick = () => A.openUrl('https://news.google.com/'); box.appendChild(more);
 }

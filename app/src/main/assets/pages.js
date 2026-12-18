@@ -143,7 +143,7 @@ closeLeft = () => goHome(); closeRight = () => goHome();
     if (!lock) {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       if (Math.abs(dy) > Math.abs(dx) * 1.2) {
-        const scrolls = list && list.classList.contains('scrolls');
+        const scrolls = list && list.scrollHeight > list.clientHeight + 2;
         if (dy < 0) lock = scrolls && list.scrollTop + list.clientHeight < list.scrollHeight - 2 ? 'x' : 'v';
         else lock = scrolls && list.scrollTop > 0 ? 'x' : 'down';
         if (lock === 'v') { renderDrawer(); $('drawer').style.transition = 'none'; P.style.transition = 'none'; }
@@ -284,6 +284,8 @@ function renamePage(p) {
 
 makeBlocks();
 buildPages(opts.homePage);
+// whenever a block grows or shrinks (news arriving, holidays loading…), re-check which pages are long enough to scroll
+if (window.ResizeObserver) { const ro = new ResizeObserver(() => scrollFlags()); Object.values(blockEl).forEach(b => ro.observe(b)); }
 setTimeout(scrollFlags, 600);
 { const _rf = renderFavs; renderFavs = function () { const o = _rf.apply(this, arguments); scrollFlags(); return o; }; }
 
