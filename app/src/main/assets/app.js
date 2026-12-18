@@ -42,7 +42,7 @@ let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, densit
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
 const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); store.set('folders', folders); };
-const nameOf = a => names[a.pkg] || (opts.mlAll && a.pkg !== 'stilla:settings' && typeof autoML === 'function' ? autoML(a.label) : a.label);   // own name first, then Malayalam script if switched on
+const nameOf = a => names[a.pkg] || (opts.mlAll && typeof autoML === 'function' ? autoML(a.label) : a.label);   // own name first, then Malayalam script if switched on
 const iconCache = {};
 const monoCache = {};
 // icons are kept on the phone between restarts, so home never waits to fetch them again

@@ -327,15 +327,15 @@ function maybeAutoBackup() { if (Date.now() - store.get('lastAuto', 0) > 7 * 864
 
 /* ---------- long-press menu: header · shortcuts (the app's) · customise (Buddha's) ---------- */
 function appSheet(a) {
-  if (a.pkg.startsWith('stilla:')) { closeSearch(); closeDrawer(); return setTimeout(settingsSheet, 250); }
+  const self = a.pkg === 'stilla:settings';   // Buddha's own entry: same menu, minus things only real apps have
   openSheet(sh => {
     sh.classList.add('lp');
     const head = el('div', 'lp-head');
-    const iconBox = el('div', 'lp-icon'); const src = (A.icon(a.pkg) || ''); if (src) { const i = el('img'); i.src = 'data:image/png;base64,' + src; iconBox.appendChild(i); } else iconBox.appendChild(el('span', 'ph', a.label.charAt(0)));
-    const nm = el('div', 'lp-names'); nm.append(el('div', 'lp-name' + (isML(nameOf(a)) ? ' ml' : ''), nameOf(a)), el('div', 'lp-orig', names[a.pkg] ? 'Originally ' + a.label : a.pkg));
+    const iconBox = el('div', 'lp-icon'); const src = self ? '' : (A.icon(a.pkg) || ''); if (self) iconBox.appendChild(logoEl(false)); else if (src) { const i = el('img'); i.src = 'data:image/png;base64,' + src; iconBox.appendChild(i); } else iconBox.appendChild(el('span', 'ph', a.label.charAt(0)));
+    const nm = el('div', 'lp-names'); nm.append(el('div', 'lp-name' + (isML(nameOf(a)) ? ' ml' : ''), nameOf(a)), el('div', 'lp-orig', names[a.pkg] ? 'Originally ' + a.label : self ? 'This launcher · opens its settings' : a.pkg));
     head.append(iconBox, nm); sh.appendChild(head);
 
-    const sc = J(A.shortcuts(a.pkg), []);
+    const sc = self ? [{ id: 'settings', label: 'Settings', self: 1 }, { id: 'pages', label: 'Pages', self: 1 }, { id: 'theme', label: 'Theme', self: 1 }] : J(A.shortcuts(a.pkg), []);
     if (sc.length) {
       sh.appendChild(el('div', 'lp-label', 'Shortcuts'));
       const row = el('div', 'lp-cards');
@@ -344,7 +344,7 @@ function appSheet(a) {
         if (x.icon) { const i = el('img'); i.src = 'data:image/png;base64,' + x.icon; cd.appendChild(i); } else cd.appendChild(ico('spark'));
         cd.appendChild(el('span', isML(x.label) ? 'ml' : '', x.label));
         if (opts.swipe[a.pkg] && opts.swipe[a.pkg].id === x.id) cd.appendChild(el('em', '', '← swipe'));
-        press(cd, () => { closeSheet(); resetOnReturn = true; A.startShortcut(a.pkg, x.id); },
+        press(cd, () => { closeSheet(); if (x.self) { closeSearch(); closeDrawer(); setTimeout(() => { settingsSheet(); if (x.id === 'pages') pushPage(pagesPage); if (x.id === 'theme') pushPage(themeSheet0); }, 280); return; } resetOnReturn = true; A.startShortcut(a.pkg, x.id); },
           () => { opts.swipe[a.pkg] = { id: x.id, label: x.label }; saveAll(); favKey = ''; renderFavs(); A.toast('Swipe left on ' + nameOf(a) + ' → ' + x.label); closeSheet(); });
         row.appendChild(cd);
       });
@@ -368,10 +368,10 @@ function appSheet(a) {
     srow(card, { icon: 'home', title: inFav ? 'Remove from home' : 'Add to home', onClick: () => { favs = inFav ? favs.filter(p => p !== a.pkg) : [...favs, a.pkg]; closeSheet(); refresh(); }, go: false });
     if (inFav && favs.indexOf(a.pkg) > 0) srow(card, { icon: 'up', title: 'Move up on home', onClick: () => { const i = favs.indexOf(a.pkg); [favs[i - 1], favs[i]] = [favs[i], favs[i - 1]]; closeSheet(); refresh(); }, go: false });
     srow(card, { icon: 'folder', title: 'Add to folder', onClick: () => { closeSheet(); setTimeout(() => addToFolderSheet(a), 280); } });
-    srow(card, { icon: 'swipe', title: 'Swipe-left action', value: opts.swipe[a.pkg] ? opts.swipe[a.pkg].label : 'None', onClick: () => { closeSheet(); setTimeout(() => shortcutSheet(a), 280); } });
+    if (!self) srow(card, { icon: 'swipe', title: 'Swipe-left action', value: opts.swipe[a.pkg] ? opts.swipe[a.pkg].label : 'None', onClick: () => { closeSheet(); setTimeout(() => shortcutSheet(a), 280); } });
     const card2 = el('div', 'sp-card'); sh.appendChild(card2);
     srow(card2, { icon: 'hide', title: hidden.includes(a.pkg) ? 'Show in app list' : 'Hide from app list', onClick: () => { hidden = hidden.includes(a.pkg) ? hidden.filter(p => p !== a.pkg) : [...hidden, a.pkg]; closeSheet(); refresh(); }, go: false });
-    srow(card2, { icon: 'info', title: 'App info', onClick: () => { closeSheet(); A.appInfo(a.pkg); } });
+    srow(card2, { icon: 'info', title: 'App info', onClick: () => { closeSheet(); A.appInfo(self ? 'com.ranjith.buddha' : a.pkg); } });
   });
   A.tick && A.tick();
 }
