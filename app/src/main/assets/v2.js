@@ -202,6 +202,7 @@ function buildSettings(body, titleEl) {
   srow(c, { icon: 'save', title: 'Back up & restore', value: 'Names, home, folders and every setting' + (store.get('lastAuto', 0) ? ' · auto copy ' + new Date(store.get('lastAuto', 0)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''), onClick: () => pushPage(backupPage), keys: 'backup restore export import' });
 
   body.appendChild(el('div', 'sp-foot', NOTICE));
+  body.appendChild(el('div', 'sp-foot', 'Version ' + ((A.version && A.version()) || 'dev')));
   body.appendChild(el('div', 'sp-foot', 'Buddha Malayalam Launcher · fonts: Inter, Manjari and the SMC and RIT Malayalam fonts (SIL Open Font Licence)'));
 
   si.oninput = () => {
@@ -589,6 +590,7 @@ function firstRunOffer() {
   if (!store.get('noticeOk', false)) {
     setTimeout(() => openSheet(sh => {
       sh.appendChild(el('h3', '', 'Before you start'));
+      sh.appendChild(el('div', 'sub', 'Buddha ' + ((A.version && A.version()) || '')));
       sh.appendChild(el('div', 'sub', NOTICE));
       const b = el('div', 'btn-row'); const ok = el('button', 'btn pri', 'I understand');
       ok.onclick = () => { store.set('noticeOk', true); closeSheet(); setTimeout(welcomeOffer, 450); };
@@ -1039,3 +1041,10 @@ $('upHint').onclick = () => openDrawer();
 
 /* weather with no city: tapping the prompt opens the city search */
 $('wx').addEventListener('click', e => { if (!opts.wxCity) { e.stopPropagation(); e.preventDefault(); settingsSheet(); pushPage(weatherPage); } }, true);
+
+/* the version, so it's easy to check which build is installed (and a quiet note after an update) */
+(() => {
+  const ver = (A.version && A.version()) || '';
+  if (ver && store.get('lastVer', '') && store.get('lastVer', '') !== ver) setTimeout(() => A.toast('Buddha updated to ' + ver), 1500);
+  if (ver) store.set('lastVer', ver);
+})();

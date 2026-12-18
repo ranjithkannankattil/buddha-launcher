@@ -738,6 +738,11 @@ public class MainActivity extends Activity {
     public class Bridge {
 
         @JavascriptInterface
+        public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface
         public String apps() {
             String c = appsCache; if (c != null) return c;   // names only change when apps are installed, removed or updated
             JSONArray out = new JSONArray();
