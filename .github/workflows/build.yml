@@ -56,9 +56,8 @@ jobs:
 
       - name: Collect files
         run: |
-          cp app/build/outputs/apk/release/app-release.apk buddha.apk
-          cp buddha.apk buddha-1.${{ github.run_number }}.apk
-          cp app/build/outputs/bundle/release/app-release.aab buddha.aab
+          cp app/build/outputs/apk/release/app-release.apk buddha-1.${{ github.run_number }}.apk
+          cp app/build/outputs/bundle/release/app-release.aab buddha-1.${{ github.run_number }}.aab
           rm -f "$RUNNER_TEMP/buddha.p12"
           rm -f "$RUNNER_TEMP/buddha.jks"
 
@@ -68,10 +67,9 @@ jobs:
           tag_name: v1.${{ github.run_number }}
           name: Buddha Malayalam Launcher 1.${{ github.run_number }}
           body: |
-            **Version 1.${{ github.run_number }}.** Install **buddha-1.${{ github.run_number }}.apk** on an Android 12 or newer phone (buddha.apk is the same file, for the always-latest link), then choose Buddha as your home app.
+            **Version 1.${{ github.run_number }}.** Install **buddha-1.${{ github.run_number }}.apk** on an Android 12 or newer phone, then choose Buddha as your home app.
             Buddha is shared as it is: it is finished and won't get new features. See the README for details.
           files: |
             buddha-1.${{ github.run_number }}.apk
-            buddha.apk
-            buddha.aab
+            buddha-1.${{ github.run_number }}.aab
           make_latest: true
