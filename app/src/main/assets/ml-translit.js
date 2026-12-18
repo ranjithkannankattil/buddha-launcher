@@ -98,3 +98,36 @@ function autoML(label) {
   const r = label.replace(/[A-Za-z][A-Za-z']*/g, w => mlWord(w.replace(/'/g, ''))).replace(/\s+/g, ' ').trim();
   return (mlCache[label] = r);
 }
+
+/* Malayalam script → English letters, and a loose "sounds like" form, so Malayalam names can be found by typing in English. */
+const ML_C = { 'ക': 'k', 'ഖ': 'kh', 'ഗ': 'g', 'ഘ': 'gh', 'ങ': 'ng', 'ച': 'ch', 'ഛ': 'chh', 'ജ': 'j', 'ഝ': 'jh', 'ഞ': 'nj', 'ട': 't', 'ഠ': 'th', 'ഡ': 'd', 'ഢ': 'dh', 'ണ': 'n',
+  'ത': 'th', 'ഥ': 'th', 'ദ': 'd', 'ധ': 'dh', 'ന': 'n', 'പ': 'p', 'ഫ': 'f', 'ബ': 'b', 'ഭ': 'bh', 'മ': 'm', 'യ': 'y', 'ര': 'r', 'റ': 'r', 'ല': 'l', 'ള': 'l', 'ഴ': 'zh',
+  'വ': 'v', 'ശ': 'sh', 'ഷ': 'sh', 'സ': 's', 'ഹ': 'h' };
+const ML_V = { 'അ': 'a', 'ആ': 'aa', 'ഇ': 'i', 'ഈ': 'ee', 'ഉ': 'u', 'ഊ': 'oo', 'ഋ': 'ru', 'എ': 'e', 'ഏ': 'e', 'ഐ': 'ai', 'ഒ': 'o', 'ഓ': 'o', 'ഔ': 'au' };
+const ML_S = { 'ാ': 'aa', 'ി': 'i', 'ീ': 'ee', 'ു': 'u', 'ൂ': 'oo', 'ൃ': 'ru', 'െ': 'e', 'േ': 'e', 'ൈ': 'ai', 'ൊ': 'o', 'ോ': 'o', 'ൌ': 'au', 'ൗ': 'au' };
+const ML_CH = { 'ൻ': 'n', 'ർ': 'r', 'ൽ': 'l', 'ൾ': 'l', 'ൺ': 'n', 'ൿ': 'k', 'ം': 'm', 'ഃ': 'h' };
+function mlToLatin(s) {
+  s = s.replace(/[\u200c\u200d]/g, '').replace(/റ്റ/g, '\u0001').replace(/ന്റ/g, '\u0002');
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], nx = s[i + 1];
+    if (c === '\u0001' || c === '\u0002') { out += c === '\u0001' ? 'tt' : 'nt'; if (!(nx in ML_S) && nx !== '്') out += 'a'; continue; }
+    if (ML_C[c]) { out += ML_C[c]; if (!(nx in ML_S) && nx !== '്') out += 'a'; continue; }
+    if (ML_V[c]) { out += ML_V[c]; continue; }
+    if (ML_S[c]) { out += ML_S[c]; continue; }
+    if (ML_CH[c]) { out += ML_CH[c]; continue; }
+    if (c === '്') { if (!nx || /\s/.test(nx)) out += 'u'; continue; }   // a final virama is said as a short "u": ഫോൺ… ആപ്പ് → aappu
+    out += c;
+  }
+  return out;
+}
+/* loose spelling, so "vatsap", "whatsapp" and "vaattsaappu" all meet in the middle */
+function soundsLike(s) {
+  return s.toLowerCase().replace(/[^a-z\s]/g, '')
+    .replace(/\bchr/g, 'kr').replace(/wh/g, 'v').replace(/ge\b/g, 'j').replace(/([^aeiou\s])e\b/g, '$1').replace(/\bg(?=[^aeiouhr\s])/g, 'ji')
+    .replace(/ph/g, 'f').replace(/w/g, 'v').replace(/zh/g, 'l').replace(/q/g, 'k').replace(/ck/g, 'k').replace(/x/g, 'ks').replace(/c(?!h)/g, 'k')
+    .replace(/chh/g, 'ch').replace(/([kgjtdb])h/g, '$1').replace(/sh/g, 's').replace(/ee/g, 'i').replace(/oo/g, 'u').replace(/aa/g, 'a').replace(/[ae]i|ay|ey/g, 'e').replace(/ou|au|ow/g, 'au').replace(/ki(?=a)/g, 'k').replace(/y/g, 'i')
+    .replace(/([a-z])\1+/g, '$1').replace(/u(\s|$)/g, '$1').replace(/\s+/g, ' ').trim();
+}
+const phCache = {};
+function phoneticOf(name) { if (!/[\u0d00-\u0d7f]/.test(name)) return ''; return phCache[name] || (phCache[name] = soundsLike(mlToLatin(name))); }

@@ -1105,13 +1105,25 @@ function score(a, s) {
   const fields = [nameOf(a), a.label, a.pkg.split('.').pop()].concat(a.pkg === 'stilla:settings' ? ['launcher settings', 'home settings', 'theme', 'wallpaper', 'fonts'] : []).map(x => x.toLocaleLowerCase());
   let best = 0;
   fields.forEach((f, i) => {
-    const w = i === 2 ? 0.5 : 1;
+    const w = i >= 2 ? 0.5 : 1;   // package name and Buddha's settings keywords count for less
     if (f === s) best = Math.max(best, 100 * w);
     else if (f.startsWith(s)) best = Math.max(best, 80 * w);
     else if (f.split(/[\s\-_.]+/).some(p => p.startsWith(s))) best = Math.max(best, 60 * w);
     else if (f.includes(s)) best = Math.max(best, 40 * w);
     else if (s.length >= 2) best = Math.max(best, fuzzy(f, s) * w);
   });
+  // a Malayalam name, typed in English the way it sounds
+  const ph = typeof phoneticOf === 'function' ? phoneticOf(nameOf(a)) : '';
+  if (ph && /[a-z]/.test(s)) {
+    const q = soundsLike(s);
+    if (q) {
+      if (ph === q) best = Math.max(best, 90);
+      else if (ph.startsWith(q)) best = Math.max(best, 72);
+      else if (ph.split(' ').some(p => p.startsWith(q))) best = Math.max(best, 56);
+      else if (ph.replace(/ /g, '').includes(q.replace(/ /g, ''))) best = Math.max(best, 38);
+      else if (q.length >= 3) best = Math.max(best, fuzzy(ph, q) * 0.9);
+    }
+  }
   return best;
 }
 /* Fuzzy app matching: initials ("gm" → Google Maps), letters in order ("wtsp" → WhatsApp) and small typos ("whatsap", "chorme"). */
