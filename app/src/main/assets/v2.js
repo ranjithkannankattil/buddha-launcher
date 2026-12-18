@@ -905,7 +905,7 @@ function newsUrl(f) {
 }
 function parseNews(xml, feed) {
   const d = new DOMParser().parseFromString(xml, 'text/xml');
-  return [...d.querySelectorAll('item')].slice(0, 30).map(it => {
+  return [...d.querySelectorAll('item')].slice(0, 100).map(it => {
     const g = s => (it.querySelector(s) || {}).textContent || '';
     const src = g('source'); let title = g('title');
     if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
@@ -948,15 +948,31 @@ function drawNews(items, failed) {
   if (failed) { box.appendChild(el('div', 'note', 'Couldn’t reach Google News. Check the connection and tap refresh.')); return; }
   let list = newsSel === 'all' ? items : items.filter(x => x.feed === newsSel);
   const seen = new Set(); list = list.filter(x => { const k = x.title.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; });
-  list.sort((a, b) => b.at - a.at).slice(0, newsSel === 'all' ? 40 : 30).forEach((x, i) => {
-    const c = el('button', 'ncard' + (i === 0 ? ' lead' : ''));
+  newsAll = list.sort((a, b) => b.at - a.at); newsShown = 0;
+  moreNews(true);
+}
+// headlines come 20 at a time: scrolling to the end brings in older ones
+let newsAll = [], newsShown = 0;
+function moreNews(first) {
+  const box = $('newsList'); if (!box) return false;
+  const tail = box.querySelector('.news-tail'); if (tail) tail.remove();
+  const next = newsAll.slice(newsShown, newsShown + 20);
+  next.forEach((x, k) => {
+    const c = el('button', 'ncard' + (newsShown + k === 0 ? ' lead' : ''));
     c.append(el('div', 'nt' + (isML(x.title) ? ' ml' : ''), x.title), el('div', 'nm', [x.src, x.at ? newsAgo(x.at) : '', newsSel === 'all' ? x.feed : ''].filter(Boolean).join(' · ')));
     c.onclick = () => A.openUrl(x.link);
     box.appendChild(c);
   });
+  newsShown += next.length;
+  const t = el('div', 'news-tail');
+  if (newsShown < newsAll.length) t.append(el('div', 'note small', 'Scroll for older news'));
+  else {
+    t.append(el('div', 'note small', newsAll.length ? 'That’s all the news for now' : 'No news yet'));
+    const g = el('button', 'wmore'); g.append(ico('news'), el('span', '', 'Open Google News'), ico('chev', 'chev')); g.onclick = () => A.openUrl('https://news.google.com/'); t.appendChild(g);
+  }
+  box.appendChild(t);
   if (typeof scrollFlags === 'function') setTimeout(scrollFlags, 0);
-  const more = el('button', 'wmore'); more.append(ico('news'), el('span', '', 'Open Google News'), ico('chev', 'chev'));
-  more.onclick = () => A.openUrl('https://news.google.com/'); box.appendChild(more);
+  return next.length > 0;
 }
 function openRight() { document.body.classList.add('right-open', 'away-l'); A.tick && A.tick(); loadNews(false); }
 function closeRight() { document.body.classList.remove('right-open', 'away-l'); }

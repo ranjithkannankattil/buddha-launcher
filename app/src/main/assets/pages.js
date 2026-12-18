@@ -2,7 +2,8 @@
    The screens are a loop of pages. Each page holds blocks in an order you choose; any block can live on any page.
    Long-press a block to move it, or open Settings → Pages to see and change the whole layout. */
 
-let blockDrag = null;   // the block being moved by long-press and drag
+let blockDrag = null;
+const pullEl = (() => { const d = document.createElement('div'); d.className = 'pull-ref'; d.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 5v4h-4"/></svg>'; return d; })();   // the block being moved by long-press and drag
 const BLOCKS = {
   hero:    { name: 'Time, weather & date', icon: 'clock' },
   clocks:  { name: 'World clocks', icon: 'globe' },
@@ -84,7 +85,7 @@ function buildPages(keepId) {
   layoutPages(false);
   scrollFlags();
 }
-function scrollFlags() { pageEls.forEach(p => { const l = p.querySelector('.page-list'); if (l) l.classList.toggle('scrolls', l.scrollHeight > l.clientHeight + 2); }); }
+function scrollFlags() { pageEls.forEach(p => { const l = p.querySelector('.page-list'); if (l) l.classList.toggle('scrolls', l.scrollHeight > l.clientHeight + 2); }); if (typeof newsTouchMode === 'function') newsTouchMode(); }
 addEventListener('resize', () => { layoutPages(false); scrollFlags(); });
 
 /* ---------- the pager ---------- */
@@ -144,8 +145,11 @@ closeLeft = () => goHome(); closeRight = () => goHome();
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
       if (Math.abs(dy) > Math.abs(dx) * 1.2) {
         const scrolls = list && list.scrollHeight > list.clientHeight + 2;
-        if (dy < 0) lock = scrolls && list.scrollTop + list.clientHeight < list.scrollHeight - 2 ? 'x' : 'v';
+        const newsPage = pageEls[cur].dataset.page !== opts.homePage && pageEls[cur].querySelector('[data-block="news"]');
+        if (newsPage) { lock = list && dy > 0 && (!scrolls || list.scrollTop <= 0) ? 'pull' : 'x'; if (dy < 0) moreNews(); }
+        else if (dy < 0) lock = scrolls && list.scrollTop + list.clientHeight < list.scrollHeight - 2 ? 'x' : 'v';
         else lock = scrolls && list.scrollTop > 0 ? 'x' : 'down';
+        if (lock === 'pull') { pullEl.classList.remove('done'); list.style.transition = 'none'; }
         if (lock === 'v') { renderDrawer(); $('drawer').style.transition = 'none'; P.style.transition = 'none'; }
       } else if (allowH && pageEls.length > 1) {
         dir = dx < 0 ? 1 : -1;   // finger to the left = next page comes from the right
@@ -157,6 +161,13 @@ closeLeft = () => goHome(); closeRight = () => goHome();
         if (nb.querySelector('[data-block="news"]')) loadNews(false);
       } else lock = 'x';
       if (lock === 'x' || lock === 'down') return;
+    }
+    if (lock === 'pull') {
+      const y = Math.max(0, dy), k = Math.min(1, y / 110);
+      list.style.transform = 'translateY(' + (y * 0.45).toFixed(1) + 'px)';
+      pullEl.style.opacity = k; pullEl.style.transform = 'rotate(' + (k * 300).toFixed(0) + 'deg) scale(' + (0.6 + 0.4 * k).toFixed(2) + ')';
+      pullEl.classList.toggle('ready', y > 110);
+      return;
     }
     if (lock === 'v') {
       const Hh = P.offsetHeight, y = Math.min(0, dy);
@@ -173,6 +184,12 @@ closeLeft = () => goHome(); closeRight = () => goHome();
     if (!on) return; on = false;
     const t = (e.changedTouches && e.changedTouches[0]) || { clientX: lx, clientY: ly }, dx = t.clientX - x0, dy = t.clientY - y0, ms = Math.max(1, Date.now() - t0);
     setTimeout(() => { pageSwipe = false; }, 0);
+    if (lock === 'pull') {
+      lock = null; list.style.transition = ''; list.style.transform = '';
+      if (dy > 110) { pullEl.classList.add('spin'); loadNews(true); A.tick && A.tick(); setTimeout(() => pullEl.classList.remove('spin'), 1200); }
+      pullEl.style.opacity = ''; pullEl.style.transform = ''; pullEl.classList.remove('ready');
+      return;
+    }
     if (lock === 'v') {
       const go = -dy > innerHeight * 0.16 || (-dy > 24 && -vy > 0.3);
       $('drawer').style.transition = ''; $('drawer').style.transform = ''; P.style.transition = ''; P.style.transform = ''; lock = null;
@@ -284,6 +301,13 @@ function renamePage(p) {
 
 makeBlocks();
 buildPages(opts.homePage);
+$('pager').appendChild(pullEl);
+// news pages: scrolling near the end brings in older headlines
+// at the very top of a news page the browser may only scroll down, so a pull down stays ours (refresh)
+function newsTouchMode() { pageEls.forEach(p => { const l = p.querySelector('.page-list'); if (!l) return; l.style.touchAction = (p.dataset.page !== opts.homePage && l.querySelector('[data-block="news"]') && l.scrollTop <= 0) ? 'pan-down' : ''; }); }
+document.addEventListener('scroll', e => { const l = e.target; if (!(l.classList && l.classList.contains('page-list') && l.querySelector('[data-block="news"]'))) return;
+  if (l.scrollTop + l.clientHeight > l.scrollHeight - 300) moreNews(); newsTouchMode(); }, true);
+setTimeout(newsTouchMode, 300);
 // whenever a block grows or shrinks (news arriving, holidays loading…), re-check which pages are long enough to scroll
 if (window.ResizeObserver) { const ro = new ResizeObserver(() => scrollFlags()); Object.values(blockEl).forEach(b => ro.observe(b)); }
 setTimeout(scrollFlags, 600);

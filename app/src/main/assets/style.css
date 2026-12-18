@@ -836,3 +836,9 @@ body.has-wall .page-head{color:var(--wink)}
 /* a block in the hand */
 .blk.lifted{transform:scale(1.03) rotate(-.6deg);box-shadow:0 18px 40px -12px color-mix(in srgb,var(--ink) 40%,transparent);transition:transform .25s var(--spring),box-shadow .25s;opacity:.96;pointer-events:none}
 .drop-ph{flex-shrink:0;border-radius:24px;border:1.5px dashed color-mix(in srgb,var(--ink) 25%,transparent);background:color-mix(in srgb,var(--tone) 60%,transparent);transition:height .2s}
+/* pull to refresh on news */
+.pull-ref{position:absolute;top:84px;left:calc(50% - 19px);transform:scale(.6);width:38px;height:38px;border-radius:50%;background:var(--tone);display:grid;place-items:center;opacity:0;z-index:5;pointer-events:none;transition:opacity .25s}
+.pull-ref svg{width:20px;height:20px;fill:none;stroke:var(--ink2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pull-ref.ready{background:var(--accent)}.pull-ref.ready svg{stroke:var(--bg)}
+.pull-ref.spin{opacity:1!important;animation:nspin 1s linear infinite}
+.news-tail{display:flex;flex-direction:column;gap:8px;padding:6px 0 10px;text-align:center}
