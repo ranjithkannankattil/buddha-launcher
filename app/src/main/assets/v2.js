@@ -203,7 +203,7 @@ function buildSettings(body, titleEl) {
 
   body.appendChild(el('div', 'sp-foot', NOTICE));
   body.appendChild(el('div', 'sp-foot', 'Version ' + ((A.version && A.version()) || 'dev')));
-  body.appendChild(el('div', 'sp-foot', 'Buddha Malayalam Launcher · fonts: Inter, Manjari and the SMC and RIT Malayalam fonts (SIL Open Font Licence)'));
+  body.appendChild(el('div', 'sp-foot', 'Buddha Launcher · fonts: Inter, Manjari and the SMC and RIT Malayalam fonts (SIL Open Font Licence)'));
 
   si.oninput = () => {
     const q = si.value.trim().toLowerCase();

@@ -38,7 +38,7 @@ jobs:
             echo "No signing secrets yet: using a one-off key for this build."
             PW=$(openssl rand -hex 24)
             keytool -genkeypair -keystore "$RUNNER_TEMP/buddha.p12" -storetype PKCS12 -alias buddha -keyalg EC -groupname secp256r1 \
-              -validity 36500 -storepass "$PW" -keypass "$PW" -dname "CN=Buddha Malayalam Launcher" >/dev/null 2>&1
+              -validity 36500 -storepass "$PW" -keypass "$PW" -dname "CN=Buddha Launcher" >/dev/null 2>&1
           fi
           echo "::add-mask::$PW"
           echo "BUDDHA_KEYSTORE=$RUNNER_TEMP/buddha.p12" >> "$GITHUB_ENV"
@@ -65,7 +65,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.${{ github.run_number }}
-          name: Buddha Malayalam Launcher 1.${{ github.run_number }}
+          name: Buddha Launcher 1.${{ github.run_number }}
           body: |
             **Version 1.${{ github.run_number }}.** Install **buddha-1.${{ github.run_number }}.apk** on an Android 12 or newer phone, then choose Buddha as your home app.
             Buddha is shared as it is: it is finished and won't get new features. See the README for details.
