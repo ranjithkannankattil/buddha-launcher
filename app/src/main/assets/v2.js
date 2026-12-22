@@ -365,12 +365,12 @@ function appSheet(a) {
     // inline rename
     const rn = srow(card, { icon: 'rename', title: 'Rename', value: names[a.pkg] ? names[a.pkg] + ' · any language' : 'Any language, Malayalam too', onClick: () => {
       if (rn.nextSibling && rn.nextSibling.classList && rn.nextSibling.classList.contains('lp-rename')) return;
-      const box = el('div', 'lp-rename'); const inp = el('input'); inp.value = names[a.pkg] || ''; inp.placeholder = a.label;
+      const box = el('div', 'lp-rename'); const inp = el('input'); inp.value = renameStart(a); inp.placeholder = a.label;
       const sv = el('button', 'btn pri', 'Save'); const rs = el('button', 'btn', 'Original');
       const save = () => { const v = inp.value.trim(); if (v && v !== a.label) names[a.pkg] = v; else delete names[a.pkg]; store.set('dirty', true); closeSheet(); refresh(); };
       sv.onclick = save; rs.onclick = () => { delete names[a.pkg]; store.set('dirty', true); closeSheet(); refresh(); };
       inp.onkeydown = e => { if (e.key === 'Enter') save(); };
-      box.append(inp, rs, sv); rn.after(box); setTimeout(() => inp.focus(), 80);
+      box.append(inp, rs, sv); rn.after(box); setTimeout(() => { inp.focus(); const n = inp.value.length; inp.setSelectionRange(n, n); }, 80);
     }, go: false });
     const inFav = favs.includes(a.pkg);
     srow(card, { icon: 'home', title: inFav ? 'Remove from home' : 'Add to home', onClick: () => { favs = inFav ? favs.filter(p => p !== a.pkg) : [...favs, a.pkg]; closeSheet(); refresh(); }, go: false });

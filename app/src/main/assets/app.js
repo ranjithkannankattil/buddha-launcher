@@ -42,6 +42,8 @@ let opts = Object.assign({ mode: 'auto', palette: 'stilla', textScale: 1, densit
 if (opts.theme) { opts.mode = opts.theme; delete opts.theme; }
 if (opts.icons === true) opts.icons = 'original'; if (opts.icons === false) opts.icons = 'off';
 const saveAll = () => { store.set('names', names); store.set('favs', favs); store.set('hidden', hidden); store.set('opts', opts); store.set('folders', folders); };
+/* the rename box starts with the app's Malayalam name (your own name if you gave one), ready to edit */
+const renameStart = a => names[a.pkg] || (typeof autoML === 'function' ? autoML(a.label) : '') || a.label;
 const nameOf = a => names[a.pkg] || (opts.mlAll && typeof autoML === 'function' ? autoML(a.label) : a.label);   // own name first, then Malayalam script if switched on
 const iconCache = {};
 const monoCache = {};
@@ -1357,7 +1359,7 @@ function appSheet(a) {
   openSheet(sh => {
     sh.appendChild(el('h3', isML(nameOf(a)) ? 'ml' : '', nameOf(a)));
     sh.appendChild(el('div', 'sub', names[a.pkg] ? 'Originally “' + a.label + '”' : a.pkg));
-    const f = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Rename — any language'; inp.value = names[a.pkg] || '';
+    const f = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Rename — any language'; inp.value = renameStart(a);
     f.appendChild(inp); sh.appendChild(f);
     const o = el('div', 'opts'); sh.appendChild(o);
     const inFav = favs.includes(a.pkg);
