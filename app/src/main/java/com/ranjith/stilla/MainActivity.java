@@ -730,7 +730,7 @@ public class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == REQ_CONTACTS && ok) js("window.onContactsGranted && window.onContactsGranted()");
-        if (requestCode == REQ_LOCATION && ok) js("window.onResume && window.onResume()");
+        if (requestCode == REQ_LOCATION) js("window.onLocation && window.onLocation(" + ok + ")");
     }
 
     // ------------------------------------------------------------ bridge
@@ -1260,6 +1260,8 @@ public class MainActivity extends Activity {
                     Location l = lm.getLastKnownLocation(p);
                     if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
                 }
+                // No recent fix on the phone yet: ask for one (approximate, once) and refresh the weather when it arrives.
+                if (best == null || System.currentTimeMillis() - best.getTime() > 3 * 3600_000L) freshFix(lm);
                 if (best == null) return "";
                 JSONObject o = new JSONObject();
                 o.put("lat", best.getLatitude());
@@ -1268,6 +1270,31 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        private long lastFixAsk = 0;
+        private void freshFix(LocationManager lm) {
+            long now = System.currentTimeMillis();
+            if (now - lastFixAsk < 10 * 60_000L) return;
+            lastFixAsk = now;
+            runOnUiThread(() -> {
+                try {
+                    String prov = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ? LocationManager.NETWORK_PROVIDER
+                            : lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) ? LocationManager.FUSED_PROVIDER : null;
+                    if (prov == null) return;
+                    lm.getCurrentLocation(prov, null, getMainExecutor(), l -> { if (l != null) js("window.onLocation && window.onLocation()"); });
+                } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean hasLocation() {
+            return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void requestLocation() {
+            runOnUiThread(() -> { if (!hasLocation()) requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION); });
         }
 
         @JavascriptInterface

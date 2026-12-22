@@ -168,7 +168,7 @@ function buildSettings(body, titleEl) {
   srow(c, { icon: 'layers', title: 'Home apps in two columns', keys: 'columns grid home apps', toggle: toggle(() => opts.favCols !== 1, v => { opts.favCols = v ? 2 : 1; applyFavCols(); }) });
   srow(c, { icon: 'grid', title: 'All apps in two columns', keys: 'columns grid app list drawer', toggle: toggle(() => opts.drawerCols !== 1, v => { opts.drawerCols = v ? 2 : 1; drawerKey = ''; }) });
   srow(c, { icon: 'grid', title: 'Card layout', keys: 'cards modular minimal', toggle: toggle(() => opts.homeCards !== false, v => { opts.homeCards = v; applyCards(); }) });
-  srow(c, { icon: 'cloud', title: 'Weather & city', value: opts.weather ? ((opts.wxCity && opts.wxCity.name) || 'Phone location') : 'Off', onClick: () => pushPage(weatherPage) });
+  srow(c, { icon: 'cloud', title: 'Weather & city', value: opts.weather ? ((opts.wxCity && opts.wxCity.name) || (opts.wxGps !== false ? 'Where you are' : 'Not set')) : 'Off', onClick: () => pushPage(weatherPage) });
   srow(c, { icon: 'clock', title: '24-hour clock', toggle: toggle(() => opts.h24, v => { opts.h24 = v; tick(); clocksText = ''; renderClocks(); }) });
   srow(c, { icon: 'cal', title: 'Malayalam date', keys: 'kollavarsham', toggle: toggle(() => opts.mlCal, v => { opts.mlCal = v; dateKey = ''; renderDateLines(); }) });
   srow(c, { icon: 'star', title: 'നക്ഷത്രം', keys: 'naal nakshatram star', toggle: toggle(() => opts.naal, v => { opts.naal = v; dateKey = ''; renderDateLines(); }) });
@@ -248,23 +248,31 @@ function weatherPage(body, t) {
   t.textContent = 'Weather & city';
   const card = section(body, '');
   srow(card, { icon: 'cloud', title: 'Show weather', toggle: { get: () => opts.weather, set: v => { opts.weather = v; saveAll(); weather(true); } } });
+  if (FEAT.location) {
+    const loc = section(body, '');
+    srow(loc, { icon: 'pin', title: 'Use where I am', toggle: { get: () => opts.wxGps !== false, set: v => {
+      opts.wxGps = v; if (v) { opts.wxCity = null; store.set('locAsked', false); } saveAll(); store.set('wx', null); weather(true); redraw(stack[stack.length - 1]);
+    } } });
+    if (opts.wxGps !== false && A.hasLocation && !A.hasLocation()) opt(body, 'Allow location', 'Approximate only — used just for the weather', () => A.requestLocation());
+  }
   body.appendChild(el('div', 'rgroup', 'City'));
-  const cur = el('div', 'note', opts.wxCity ? 'Weather for ' + opts.wxCity.name + (opts.wxCity.area ? ', ' + opts.wxCity.area : '') + '.' : 'No city set yet — search for yours below.');
+  const auto = FEAT.location && opts.wxGps !== false;
+  const cur = el('div', 'note', opts.wxCity ? 'Weather for ' + opts.wxCity.name + (opts.wxCity.area ? ', ' + opts.wxCity.area : '') + '. Choosing a city turns off “Use where I am”.'
+    : auto ? 'Following your location. Pick a city below to fix it instead.' : 'No city set yet — search for yours below.');
   body.appendChild(cur);
   const fl = el('div', 'field'); const inp = el('input'); inp.placeholder = 'Type a city — Swansea, Milan, Kochi…'; fl.appendChild(inp); body.appendChild(fl);
   const res = el('div', 'opts'); body.appendChild(res);
-  if (opts.wxCity) opt(res, 'Clear the city', null, () => { opts.wxCity = null; saveAll(); store.set('wx', null); weather(true); redraw(stack[stack.length - 1]); }, 'warn');
+  if (opts.wxCity) opt(res, 'Clear the city', null, () => { opts.wxCity = null; opts.wxGps = true; saveAll(); store.set('wx', null); weather(true); redraw(stack[stack.length - 1]); }, 'warn');
   let tm = null;
   inp.oninput = () => {
     clearTimeout(tm); const q = inp.value.trim(); if (q.length < 2) return;
     tm = setTimeout(() => fetchText('https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=' + encodeURIComponent(q)).then(tx => {
       res.innerHTML = '';
       (J(tx, {}).results || []).forEach(x => opt(res, x.name, [x.admin1, x.country].filter(Boolean).join(', '), () => {
-        opts.wxCity = { name: x.name, area: x.country, lat: x.latitude, lon: x.longitude }; saveAll(); store.set('wx', null); weather(true); A.tick && A.tick(); redraw(stack[stack.length - 1]);
+        opts.wxCity = { name: x.name, area: x.country, lat: x.latitude, lon: x.longitude }; opts.wxGps = false; saveAll(); store.set('wx', null); weather(true); A.tick && A.tick(); redraw(stack[stack.length - 1]);
       }));
     }).catch(() => { res.innerHTML = ''; res.appendChild(el('div', 'note', 'Offline — try again when connected.')); }), 300);
   };
-  body.appendChild(el('div', 'note', 'Automatic city from your location comes with the Play release.'));
 }
 function backupPage(body, t) {
   t.textContent = 'Back up & restore';

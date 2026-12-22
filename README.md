@@ -21,7 +21,7 @@ Android may warn that the app comes from outside the Play Store. That's expected
 - **Your setup is yours:** one tap saves everything to *Downloads/Buddha*, and you can restore it from a file. There's also a full reset.
 
 ## Permissions
-Buddha asks only for **internet**, which it uses for weather, holidays, news and currency rates. It doesn't read your notifications, contacts, location or app usage. See [PRIVACY.md](PRIVACY.md).
+Buddha asks for **internet** (weather, holidays, news and currency rates) and, if you allow it, your **approximate location** so the weather follows you. It doesn't read your notifications, contacts or app usage. See [PRIVACY.md](PRIVACY.md).
 
 ## Build it yourself
 The interface is plain HTML, CSS and JavaScript in `app/src/main/assets/`. Open `index.html` in a desktop browser to try it with sample apps. The Android shell is a single Java activity.

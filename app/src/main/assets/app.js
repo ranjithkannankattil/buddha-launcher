@@ -606,8 +606,13 @@ async function weather(force) {
   const c = store.get('wx', null);
   if (c && c.text) renderWx(c.text);
   if (!force && c && Date.now() - c.at < 30 * 60000) return;
-  const loc = opts.wxCity || (FEAT.location && opts.wxGps !== false && J(A.location(), null));
-  if (!loc) { renderWx('|Set your city|'); return; }   // no city yet: a gentle prompt instead of guessing
+  const gps = FEAT.location && opts.wxGps !== false && !opts.wxCity;
+  const loc = opts.wxCity || (gps && J(A.location(), null));
+  if (!loc) {
+    // No city chosen: use the phone's approximate location. Ask once; after a "no" (or with location off) fall back to the city prompt.
+    if (gps && A.hasLocation && !A.hasLocation() && !store.get('locAsked', false)) { store.set('locAsked', true); A.requestLocation(); renderWx('|Finding you…|'); return; }
+    renderWx(gps && A.hasLocation && A.hasLocation() ? '|Finding you…|' : '|Set your city|'); return;
+  }
   try {
     const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,weather_code&timezone=auto');
     const j = await r.json();
@@ -1448,6 +1453,7 @@ window.onResume = () => {
   setTimeout(() => { loadApps(); loadNotifs(); renderFavs(); applyDaily(); renderMedia(); renderScreenTime(); renderClocks(); applyFonts(); applyTheme(); weather(false); fetchHolidays(false); }, 60);
 };
 window.onAppsChanged = pkg => { if (pkg) { delete iconCache[pkg]; delete monoCache[pkg]; iconStore.drop(pkg); } else iconStore.clear(); loadApps(); refresh(); };
+window.onLocation = ok => { if (ok === false) { renderWx('|Set your city|'); return; } store.set('wx', null); weather(true); };
 window.onContactsGranted = () => { if (document.body.classList.contains('searching')) runSearch(); A.toast('Contacts now appear in search'); };
 window.onThemeChanged = () => applyTheme();
 
